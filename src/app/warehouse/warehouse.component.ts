@@ -7,6 +7,11 @@ import { Product } from '../model/product';
 import { ProductService } from '../services/product.service';
 import { ToastService } from '../services/toast.service';
 import { LayoutService } from '../services/layout.service';
+import { CatalogueLookupService } from '../services/catalogue-lookup.service';
+import { subGodownsFor, subGodownSlug } from '../model/godowns';
+
+/** URL segment and tab for products at a split godown that haven't been given a sub-godown yet. */
+export const UNASSIGNED_SLUG = 'unassigned';
 
 interface VarietyGroup {
   name: string;
@@ -37,11 +42,8 @@ const LOCATION_BY_SLUG: Record<string, string> = {
 export class WarehouseComponent implements OnInit, OnDestroy {
   readonly warehouses = ['Kishangarh', 'Banswara', 'Moradabad'];
 
-  /** Same "Material" list as the SLAB DETAILS card in add-slab (slabs-management.component.ts productQuality). */
-  readonly materialOptions = [
-    'Banswara White', 'Banswara Purple', 'Torronto', 'Traventine B.',
-    'Kayampura', 'Morchana Brown', 'Marine Black', 'Kesariya Green',
-  ];
+  /** Varieties to group lots by — every Trade Name in Marble Master (loaded in loadAll), so a newly added marble appears automatically. */
+  materialOptions: string[] = [];
 
   /** Same Finish list as add-slab (slabs-management.component.ts finishesRange). */
   readonly finishOptions = [
@@ -54,6 +56,20 @@ export class WarehouseComponent implements OnInit, OnDestroy {
 
   isLoading = true;
   location = '';
+
+  // ── Sub-godowns (only for a godown split into several, e.g. Kishangarh) ──
+  /** This godown's sub-godowns; [] when it isn't split. */
+  subGodowns: string[] = [];
+  /** Sub-godown being viewed: '' = whole godown, a sub-godown name, or UNASSIGNED_SLUG. */
+  selectedSub = '';
+  readonly unassignedSlug = UNASSIGNED_SLUG;
+  /** Everything at this godown, before the sub-godown filter — for the tab counts. */
+  private locationProducts: Product[] = [];
+
+  /** Lots ticked for "Move to sub godown" (ids; kept across varieties and pages). */
+  selectedIds = new Set<string>();
+  moveTarget = '';
+  isMoving = false;
 
   private allProducts: Product[] = [];
   /** All products (Block + Slab) tagged to this godown. */
@@ -80,6 +96,7 @@ export class WarehouseComponent implements OnInit, OnDestroy {
     private productService: ProductService,
     private toast: ToastService,
     public layout: LayoutService,
+    private catalogueLookup: CatalogueLookupService,
   ) {}
 
   ngOnInit(): void {
@@ -88,10 +105,25 @@ export class WarehouseComponent implements OnInit, OnDestroy {
     // rather than relying on ngOnInit running again.
     this.paramSub = this.route.paramMap.subscribe(params => {
       const slug = (params.get('slug') || '').toLowerCase();
-      this.location = LOCATION_BY_SLUG[slug] || slug;
-      this.selectedVariety = null;
+      const location = LOCATION_BY_SLUG[slug] || slug;
+      const sameGodown = location === this.location && this.allProducts.length > 0;
+      this.location = location;
+      this.subGodowns = subGodownsFor(location);
+
+      const subSlug = (params.get('sub') || '').toLowerCase();
+      this.selectedSub = subSlug === UNASSIGNED_SLUG
+        ? UNASSIGNED_SLUG
+        : this.subGodowns.find(s => subGodownSlug(s) === subSlug) ?? '';
+
       this.resetFilters();
-      this.loadAll();
+      // Switching between a godown's sub-godowns re-filters what's loaded; a different godown reloads.
+      if (sameGodown) {
+        this.computeDerived();
+      } else {
+        this.selectedVariety = null;
+        this.selectedIds.clear();
+        this.loadAll();
+      }
     });
   }
 
@@ -115,7 +147,11 @@ export class WarehouseComponent implements OnInit, OnDestroy {
   async loadAll(): Promise<void> {
     this.isLoading = true;
     try {
-      const res = await firstValueFrom(this.productService.getProductsPage(null, 0, 5000));
+      const [res] = await Promise.all([
+        firstValueFrom(this.productService.getProductsPage(null, 0, 5000)),
+        this.catalogueLookup.ensureLoaded(),
+      ]);
+      this.materialOptions = this.catalogueLookup.allTradeNames();
       this.allProducts = res.content;
       this.computeDerived();
     } catch {
@@ -127,21 +163,96 @@ export class WarehouseComponent implements OnInit, OnDestroy {
 
   private computeDerived(): void {
     const loc = this.location.toLowerCase();
-    this.godownProducts = this.allProducts.filter(p => (p.godownLocation || '').toLowerCase() === loc);
+    this.locationProducts = this.allProducts.filter(p => (p.godownLocation || '').toLowerCase() === loc);
+    this.godownProducts = this.locationProducts.filter(p => this.inSelectedSub(p));
     this.lots = this.godownProducts.filter(p => p.category?.toLowerCase() === 'slab');
 
-    // Fixed catalog order (from add-slab's Material list), not derived from
-    // whatever happens to be in this godown — so a variety with zero stock
-    // here still shows up, at 0 lots, instead of disappearing.
+    // Every Marble Master trade name, not derived from whatever happens to be
+    // in this godown — so a variety with zero stock here still shows up, at
+    // 0 lots, instead of disappearing.
     const palette = ['sw-1', 'sw-2', 'sw-3', 'sw-4', 'sw-5', 'sw-6', 'sw-7', 'sw-8'];
     this.varietyGroups = this.materialOptions.map((name, i) => ({
       name,
-      lots: this.lots.filter(p => this.matches(p.productQuality, name)).length,
+      lots: this.lots.filter(p => this.catalogueLookup.matchesTradeName(p, name)).length,
       swatchClass: palette[i % palette.length],
     }));
 
     if (!this.selectedVariety && this.varietyGroups.length) {
       this.selectedVariety = (this.varietyGroups.find(g => g.lots > 0) ?? this.varietyGroups[0]).name;
+    }
+  }
+
+  // ── Sub-godown tabs ───────────────────────────────────────────────────────
+  private inSelectedSub(p: Product): boolean {
+    if (!this.subGodowns.length || !this.selectedSub) return true;
+    if (this.selectedSub === UNASSIGNED_SLUG) return !this.subGodowns.includes(p.subGodown);
+    return p.subGodown === this.selectedSub;
+  }
+
+  /** Products (blocks + slab lots) in a sub-godown tab; '' = the whole godown. */
+  subCount(sub: string): number {
+    if (!sub) return this.locationProducts.length;
+    if (sub === UNASSIGNED_SLUG) return this.locationProducts.filter(p => !this.subGodowns.includes(p.subGodown)).length;
+    return this.locationProducts.filter(p => p.subGodown === sub).length;
+  }
+
+  subSlug(sub: string): string {
+    return sub === UNASSIGNED_SLUG ? UNASSIGNED_SLUG : subGodownSlug(sub);
+  }
+
+  openSub(sub: string): void {
+    this.router.navigate(sub ? ['/warehouse', this.warehouseSlug, this.subSlug(sub)] : ['/warehouse', this.warehouseSlug]);
+  }
+
+  get selectedSubLabel(): string {
+    return this.selectedSub === UNASSIGNED_SLUG ? 'Not assigned' : this.selectedSub;
+  }
+
+  // ── Move to sub-godown (bulk) ───────────────────────────────────────────────
+  isSelected(p: Product): boolean { return this.selectedIds.has(p.id); }
+
+  toggleSelected(p: Product, event: Event): void {
+    event.stopPropagation();
+    if (this.selectedIds.has(p.id)) this.selectedIds.delete(p.id); else this.selectedIds.add(p.id);
+  }
+
+  /** Whether every lot matching the current filters is ticked. */
+  get allFilteredSelected(): boolean {
+    return this.filteredLots.length > 0 && this.filteredLots.every(p => this.selectedIds.has(p.id));
+  }
+
+  toggleAllFiltered(): void {
+    const all = this.allFilteredSelected;
+    for (const p of this.filteredLots) {
+      if (all) this.selectedIds.delete(p.id); else this.selectedIds.add(p.id);
+    }
+  }
+
+  clearSelection(): void { this.selectedIds.clear(); }
+
+  async moveSelected(): Promise<void> {
+    if (!this.selectedIds.size || this.isMoving) return;
+    if (!this.moveTarget) { this.toast.showError('Choose a sub godown to move to.'); return; }
+    const target = this.moveTarget === UNASSIGNED_SLUG ? '' : this.moveTarget;
+
+    this.isMoving = true;
+    const ids = Array.from(this.selectedIds);
+    try {
+      const res = await firstValueFrom(this.productService.moveToSubGodown(ids, target));
+      const skipped = new Set(res.skipped ?? []);
+      for (const p of this.allProducts) {
+        if (this.selectedIds.has(p.id) && !skipped.has(p.slabNumber || p.productCode)) p.subGodown = target;
+      }
+      const where = target || 'Not assigned';
+      this.toast.showSuccess(`Moved ${res.moved} lot${res.moved === 1 ? '' : 's'} to ${where}` +
+        (skipped.size ? ` — ${skipped.size} skipped (not at ${this.location})` : '') + '.');
+      this.selectedIds.clear();
+      this.moveTarget = '';
+      this.computeDerived();
+    } catch {
+      this.toast.showError('Could not move the selected lots. Please try again.');
+    } finally {
+      this.isMoving = false;
     }
   }
 
@@ -176,7 +287,7 @@ export class WarehouseComponent implements OnInit, OnDestroy {
   // ── Selected-variety detail ─────────────────────────────────────────────────
   get varietyLots(): Product[] {
     if (!this.selectedVariety) return [];
-    return this.lots.filter(p => this.matches(p.productQuality, this.selectedVariety!));
+    return this.lots.filter(p => this.catalogueLookup.matchesTradeName(p, this.selectedVariety!));
   }
 
   get varietyTotalSlabs(): number {

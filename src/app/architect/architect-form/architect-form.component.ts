@@ -5,11 +5,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Architect } from '../../model/architect';
 import { ArchitectService } from '../../services/architect.service';
 import { ToastService } from '../../services/toast.service';
+import { CdnImgPipe } from '../../pipes/cdn-img.pipe';
 
 @Component({
   selector: 'app-architect-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, CdnImgPipe],
   templateUrl: './architect-form.component.html',
   styleUrl: './architect-form.component.css'
 })

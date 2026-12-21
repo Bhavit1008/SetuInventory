@@ -12,13 +12,14 @@ import { ApprovalService, ApprovalRequest } from '../services/approval.service';
 import { AuditLogService } from '../services/audit-log.service';
 import { AuditLog } from '../model/audit-log';
 import { CatalogueLookupService } from '../services/catalogue-lookup.service';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
 
 const CATALOGUE_BASE = 'https://setu-crm.onrender.com/catalogue';
 
 @Component({
   selector: 'app-view-product',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, CdnImgPipe],
   templateUrl: './view-product.component.html',
   styleUrl: './view-product.component.css'
 })
@@ -46,15 +47,20 @@ export class ViewProductComponent implements OnInit {
    * since a standalone slab never has a block image to begin with.
    */
   get productImages(): string[] {
+    let images: string[] = [];
     if (this.product?.category?.toLowerCase() === 'slab') {
       const pieceImages = (this.product.pieces || [])
         .map(p => p.imageUrl || p.imageBase64)
         .filter((src): src is string => !!src);
-      if (pieceImages.length) return pieceImages;
+      if (pieceImages.length) images = pieceImages;
     }
-    if (this.product?.imageUrls?.length) return this.product.imageUrls;
-    if (this.product?.imageUrl) return [this.product.imageUrl];
-    return [];
+    if (!images.length && this.product?.imageUrls?.length) images = this.product.imageUrls;
+    if (!images.length && this.product?.imageUrl) images = [this.product.imageUrl];
+
+    // The marked-favorite photo always leads the gallery, whatever category/fallback it came from.
+    const favorite = this.product?.favoriteImageUrl;
+    if (favorite) images = [favorite, ...images.filter(src => src !== favorite)];
+    return images;
   }
 
   /**
@@ -415,6 +421,10 @@ export class ViewProductComponent implements OnInit {
 
   // ── Navigation Actions ──────────────────────────────────────────────────
 
+  printLabel(): void {
+    this.router.navigate(['/print-label'], { state: { product: this.product }, queryParams: { id: this.product.id } });
+  }
+
   editProduct(): void {
     if (this.product.category.toLowerCase() === 'slab') {
       this.router.navigate(['/slab'], { state: { formData: this.product } });
@@ -440,9 +450,9 @@ export class ViewProductComponent implements OnInit {
    * doesn't (e.g. a slab entered with just a Quantity, no grid rows), so
    * there's one consistent Sold flow for slabs rather than two different UIs
    * depending on how the slab happened to be entered. Blocks (sold by
-   * weight, not sqft/quantity) keep the quick popup below. Used by both the
-   * admin's direct "Sold" button and the store manager's "Request Sell"
-   * button; the confirm action branches by role inside that page.
+   * weight, not sqft/quantity) keep the quick popup below. Both admin and
+   * store manager use the same "Sold" button and apply it immediately —
+   * no approval step for a sale, only for a delete request.
    */
   openSoldPopup(): void {
     if (this.isSlab) {
@@ -519,6 +529,11 @@ export class ViewProductComponent implements OnInit {
     return { partyName, soldQuantity: this.soldForm.soldQuantity, soldSqft: this.soldForm.soldSqft, soldDate };
   }
 
+  /**
+   * Marks the product Sold immediately — for admin and store manager alike.
+   * No approval step: a store manager's sale applies right away, and the
+   * admin is just notified (push) rather than asked to approve it.
+   */
   confirmSold(): void {
     if (!this.product?.id || this.isSubmittingSold) return;
 
@@ -529,6 +544,13 @@ export class ViewProductComponent implements OnInit {
     this.productService.updateProductStatus(this.product, 'Sold', extra).subscribe({
       next: () => {
         Object.assign(this.product, extra, { status: 'Sold' });
+        if (!this.isAdmin) {
+          this.approvalService.notifyAdmins(
+            'Marked as Sold',
+            `"${this.displayCode}" was marked as Sold by ${this.auth.getCurrentUser() ?? 'a store manager'}.`,
+            '/sold-inventory'
+          );
+        }
         this.toastService.showSuccess('Marked as Sold.');
         this.showSoldPopup = false;
         this.isSubmittingSold = false;
@@ -596,41 +618,4 @@ export class ViewProductComponent implements OnInit {
     }
   }
 
-  // ── Sell: shared Sold-details popup ─────────────────────────────────────
-  // Admin uses it to mark Sold directly (confirmSold). The store manager
-  // uses the same popup to capture the same details, but instead stages the
-  // sale immediately — status flips to 'PendingSold' right away, which
-  // hides it from normal inventory (see inventory-list's exclusion filter)
-  // — and submits it for admin approval. Only the final flip to 'Sold'
-  // waits on that approval.
-
-  async submitSellRequest(): Promise<void> {
-    if (!this.product?.id || this.isSubmittingSold) return;
-
-    const extra = this.buildSoldExtra();
-    if (!extra) return;
-
-    const previousStatus = this.product.status || 'Available';
-    this.isSubmittingSold = true;
-    try {
-      await firstValueFrom(this.productService.updateProductStatus(this.product, 'PendingSold', extra));
-      Object.assign(this.product, extra, { status: 'PendingSold' });
-
-      await this.approvalService.submit({
-        type: 'sell',
-        productId: this.product.id,
-        productCode: this.displayCode,
-        productCategory: this.product.category,
-        productSnapshot: { ...this.product },
-        previousStatus,
-        requestedBy: this.auth.getCurrentUser() ?? 'store_manager',
-      });
-      this.toastService.showSuccess('Sale staged — waiting for admin approval.');
-      this.showSoldPopup = false;
-    } catch {
-      this.toastService.showError('Failed to submit request. Please try again.');
-    } finally {
-      this.isSubmittingSold = false;
-    }
-  }
 }

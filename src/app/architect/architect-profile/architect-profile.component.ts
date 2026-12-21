@@ -11,13 +11,14 @@ import { ArchitectDocument } from '../../model/architect-document';
 import { ArchitectNote } from '../../model/architect-note';
 import { ArchitectService } from '../../services/architect.service';
 import { ToastService } from '../../services/toast.service';
+import { CdnImgPipe } from '../../pipes/cdn-img.pipe';
 
 type Tab = 'overview' | 'details' | 'status' | 'interactions' | 'samples' | 'business' | 'documents' | 'notes';
 
 @Component({
   selector: 'app-architect-profile',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, CdnImgPipe],
   templateUrl: './architect-profile.component.html',
   styleUrl: './architect-profile.component.css'
 })

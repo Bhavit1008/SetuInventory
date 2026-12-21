@@ -9,10 +9,9 @@ import { LayoutService } from '../services/layout.service';
 type FilterTab = 'pending' | 'all';
 
 /**
- * Handles "delete" requests only — "sell" requests (store manager staging a
- * sale for approval) have their own dedicated page, Sold Staging, since
- * they need piece-level detail and a different reject behavior (restore to
- * inventory) that doesn't make sense mixed into a generic request list.
+ * Handles "delete" requests only — marking something Sold no longer goes
+ * through approval at all (it applies immediately; the admin is just
+ * notified), so "sell" is a legacy request type this list never sees now.
  */
 @Component({
   selector: 'app-approvals',

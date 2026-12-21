@@ -122,13 +122,13 @@
               <svg class="sel-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
           </div>
-          <div class="field-group">
-            <label class="fg-label">Slab Code</label>
-            <input type="text" class="fg-input" formControlName="slabNumberInput" placeholder="e.g. 123" (input)="updateSlabNumber()">
-          </div>
           <div class="field-group full-width">
-            <label class="fg-label">Generated Slab Code <span class="auto-tag">Auto-filled, editable</span></label>
-            <input type="text" class="fg-input code-preview-input" formControlName="slabNumber" placeholder="e.g. LUN-WH-MAR-IN-BW">
+            <label class="fg-label">Generated Slab Code <span class="auto-tag">Auto-filled</span></label>
+            <input type="text" class="fg-input code-preview-input uppercase-input" formControlName="slabNumber" placeholder="e.g. LUN-WH-MAR-IN-BW" readonly>
+          </div>
+          <div class="field-group" [class.err]="submitted && stockFormGroup.get('slabNumberInput')?.invalid">
+            <label class="fg-label">Slab Code</label>
+            <input type="text" class="fg-input uppercase-input" formControlName="slabNumberInput" placeholder="e.g. 123" (input)="updateSlabNumber()">
           </div>
           <div class="field-group" [class.err]="submitted && stockFormGroup.get('godownLocation')?.invalid">
             <label class="fg-label">Godown Location</label>
@@ -136,6 +136,16 @@
               <select class="fg-select" formControlName="godownLocation">
                 <option value="" disabled selected>Select</option>
                 <option *ngFor="let g of goDownLocations" [value]="g.label">{{ g.label }}</option>
+              </select>
+              <svg class="sel-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+          </div>
+          <div class="field-group" *ngIf="subGodownOptions.length" [class.err]="submitted && stockFormGroup.get('subGodown')?.invalid">
+            <label class="fg-label">Sub Godown</label>
+            <div class="select-wrap">
+              <select class="fg-select" formControlName="subGodown">
+                <option value="" disabled>Select</option>
+                <option *ngFor="let s of subGodownOptions" [value]="s">{{ s }}</option>
               </select>
               <svg class="sel-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
@@ -167,12 +177,20 @@
               <span class="size-x">×</span>
               <input type="number" min="0" step="any" class="fg-input size-in" formControlName="productWidth" placeholder="W">
             </div>
-            <span class="size-sqft-hint" *ngIf="sizeSqft > 0">{{ sizeSqft | number:'1.2-2' }} sqft / slab</span>
+            <div class="sqft-edit">
+              <input type="number" min="0" step="any" class="fg-input sqft-in" formControlName="sqftPerSlab" placeholder="0.00">
+              <span class="sqft-unit">sqft / slab</span>
+              <button type="button" class="sqft-reset" *ngIf="sqftPerSlabEdited" (click)="resetSqftPerSlab()" title="Recalculate from L × W">Auto</button>
+            </div>
           </div>
           <div class="field-group" [class.err]="submitted && stockFormGroup.get('quantity')?.invalid">
             <label class="fg-label">Quantity</label>
             <input type="number" min="1" class="fg-input" formControlName="quantity">
-            <span class="size-sqft-hint" *ngIf="sizeTotalSqft > 0">= {{ sizeTotalSqft | number:'1.2-2' }} sqft total</span>
+            <div class="sqft-edit">
+              <input type="number" min="0" step="any" class="fg-input sqft-in" formControlName="totalSqft" placeholder="0.00">
+              <span class="sqft-unit">sqft total</span>
+              <button type="button" class="sqft-reset" *ngIf="totalSqftEdited" (click)="resetTotalSqft()" title="Recalculate from sqft/slab × Quantity">Auto</button>
+            </div>
           </div>
           <div class="field-group full-width">
             <label class="fg-label">Slab Remarks</label>
@@ -213,9 +231,16 @@
         </div>
 
         <div class="gallery-strip" *ngIf="slabImgPreviews.length > 0">
-          <div class="gallery-thumb-wrap" *ngFor="let img of slabImgPreviews; let i = index">
-            <img [src]="img" class="gallery-thumb-img" [alt]="'Slab photo ' + (i + 1)"
+          <div class="gallery-thumb-wrap" *ngFor="let img of slabImgPreviews; let i = index" [class.is-favorite]="favoriteGalleryIndex === i">
+            <img [src]="img | cdnImg:'small'" class="gallery-thumb-img" [alt]="'Slab photo ' + (i + 1)"
                  title="Click to zoom" (click)="openImageZoom(img)">
+            <button type="button" class="gallery-thumb-fav" [class.active]="favoriteGalleryIndex === i"
+                    (click)="$event.stopPropagation(); setFavoriteImage(i)"
+                    [title]="favoriteGalleryIndex === i ? 'Favorite photo — used as the thumbnail everywhere' : 'Set as favorite photo'">
+              <svg width="13" height="13" viewBox="0 0 24 24" [attr.fill]="favoriteGalleryIndex === i ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+                <polygon points="12 2 15 9 22 9 16.5 13.5 18.5 21 12 16.5 5.5 21 7.5 13.5 2 9 9 9"/>
+              </svg>
+            </button>
             <button type="button" class="gallery-thumb-remove" (click)="$event.stopPropagation(); removeGalleryImage(i)">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -224,6 +249,9 @@
           </div>
         </div>
         <div class="gallery-empty" *ngIf="slabImgPreviews.length === 0">No photos added yet.</div>
+        <p class="gallery-favorite-hint" *ngIf="slabImgPreviews.length > 1 && favoriteGalleryIndex === null">
+          Mark one photo as the favorite (star icon) — it's required and will be used as the thumbnail everywhere.
+        </p>
 
         <!-- Desktop webcam capture modal -->
         <div *ngIf="!isMobile && showGalleryCamera" class="camera-modal">
@@ -327,7 +355,7 @@
                     <div class="slab-thumb-wrap"
                          (click)="openSlabPhotoModal(i)"
                          title="Change photo">
-                      <img [src]="imgSrc"
+                      <img [src]="imgSrc | cdnImg:'small'"
                            class="slab-thumb-img"
                            [alt]="'Slab ' + form.value.id">
                       <button type="button" class="slab-thumb-zoom"
@@ -601,7 +629,7 @@
          (touchmove)="onZoomTouchMove($event)"
          (touchend)="onZoomTouchEnd($event)"
          (touchcancel)="onZoomTouchEnd($event)">
-      <img [src]="zoomImageSrc"
+      <img [src]="zoomImageSrc | cdnImg:'large'"
            class="zoom-img"
            [class.zoomed]="zoomScale > 1"
            [style.transform]="'translate(' + zoomTranslateX + 'px, ' + zoomTranslateY + 'px) scale(' + zoomScale + ')'"

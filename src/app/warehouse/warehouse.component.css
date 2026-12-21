@@ -447,3 +447,45 @@
   opacity: .45;
   cursor: not-allowed;
 }
+
+/* ── Sub-godown tabs ─────────────────────────────────────────────────── */
+.wh-sub-title { color: #E35205; font-weight: 600; }
+.sub-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.sub-tab {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px; border-radius: 999px;
+  border: 1px solid var(--border, #E5E7EB); background: var(--bg-card, #fff);
+  color: var(--text-secondary, #6B7280); font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.sub-tab:hover { border-color: #E35205; color: #E35205; }
+.sub-tab.active { background: #E35205; border-color: #E35205; color: #fff; }
+.sub-count {
+  min-width: 22px; padding: 1px 7px; border-radius: 999px; text-align: center;
+  background: rgba(227, 82, 5, 0.12); color: #E35205; font-size: 11.5px; font-weight: 700;
+}
+.sub-tab.active .sub-count { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.sub-tab-unassigned:not(.active) { border-style: dashed; }
+
+/* ── Bulk move bar ───────────────────────────────────────────────────── */
+.move-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+  margin: 0 0 12px; padding: 10px 14px; border-radius: 12px;
+  background: rgba(227, 82, 5, 0.08); border: 1px solid rgba(227, 82, 5, 0.25);
+  font-size: 13px;
+}
+.move-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.move-label select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border, #E5E7EB); background: var(--bg-card, #fff); color: inherit; }
+.move-btn {
+  padding: 6px 16px; border: none; border-radius: 8px; background: #E35205; color: #fff; font-weight: 600; cursor: pointer;
+}
+.move-btn:disabled { opacity: .5; cursor: not-allowed; }
+.th-check, .td-check { width: 34px; text-align: center; }
+.th-check input, .td-check input { accent-color: #E35205; width: 15px; height: 15px; cursor: pointer; }
+.wh-row.row-selected td { background: rgba(227, 82, 5, 0.07); }
+.sub-pill {
+  display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: rgba(227, 82, 5, 0.12); color: #C2410C;
+}
+.sub-none { font-size: 12px; color: var(--text-secondary, #9CA3AF); font-style: italic; }
+.dark .sub-pill { color: #FDBA74; }

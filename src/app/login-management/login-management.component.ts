@@ -1,10 +1,11 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SecurityService } from '../services/security.service';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
+import { LayoutService } from '../services/layout.service';
 
 @Component({
   selector: 'app-login-management',
@@ -17,14 +18,20 @@ export class LoginManagementComponent implements OnInit {
 
   loginFormGroup!: FormGroup;
   isMobile = false;
+  showPassword = false;
+  /** Shown at the bottom of the login page — bump this with each release. */
+  readonly appVersion = '1.96.3';
+  isSubmitting = false;
 
   constructor(
     private router: Router,
     private sessionService: SecurityService,
     private authService: AuthService,
-    private toastService: ToastService
+    private toastService: ToastService,
+    public layout: LayoutService,
   ) {
-    this.isMobile = window.innerWidth <= 768;
+    // window doesn't exist during the build's server-side prerender.
+    this.isMobile = isPlatformBrowser(inject(PLATFORM_ID)) && window.innerWidth <= 768;
   }
 
   ngOnInit(): void {
@@ -42,16 +49,24 @@ export class LoginManagementComponent implements OnInit {
       return;
     }
 
-    const user = await this.authService.validateUser(loginId.trim(), password.trim());
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+    try {
+      const user = await this.authService.validateUser(loginId.trim(), password.trim());
 
-    if (!user) {
-      this.toastService.showError('Invalid login ID or password.');
-      return;
+      if (!user) {
+        this.toastService.showError('Invalid login ID or password.');
+        return;
+      }
+
+      const token = await this.sessionService.createEncPayload();
+      localStorage.setItem('sessionId', token);
+      this.authService.setCurrentUser(user);
+      this.router.navigate(['/search']);
+    } catch {
+      this.toastService.showError('Could not reach the server. Please try again.');
+    } finally {
+      this.isSubmitting = false;
     }
-
-    const token = await this.sessionService.createEncPayload();
-    localStorage.setItem('sessionId', token);
-    this.authService.setCurrentUser(user);
-    this.router.navigate(['/search']);
   }
 }

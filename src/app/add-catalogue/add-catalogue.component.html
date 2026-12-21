@@ -79,14 +79,14 @@
             </div>
             <div class="field-row">
               <label class="field-label">Trade Name Abbreviation</label>
-              <input class="field-input" type="text" formControlName="alternateTradeNameAbbreviation" placeholder="e.g. ST"/>
+              <input class="field-input uppercase-input" type="text" formControlName="alternateTradeNameAbbreviation" placeholder="e.g. ST"/>
               <span class="abbr-checking" *ngIf="isCheckingAbbreviation">Checking…</span>
               <span class="abbr-taken" *ngIf="!isCheckingAbbreviation && abbreviationTaken">Already used by another marble.</span>
               <span class="abbr-ok" *ngIf="!isCheckingAbbreviation && abbreviationTaken === false">Available</span>
             </div>
             <div class="field-row">
               <label class="field-label">Color</label>
-              <input class="field-input" type="text" formControlName="color" placeholder="e.g. White"/>
+              <input class="field-input uppercase-input" type="text" formControlName="color" placeholder="e.g. White"/>
             </div>
             <div class="field-row" [class.row-invalid]="submitted && f['stoneFamily'].invalid">
               <label class="field-label">Stone Family *</label>
@@ -499,7 +499,7 @@
             <div class="media-tile">
               <span class="media-label">Main Slab Photo</span>
               <label class="media-drop">
-                <img *ngIf="f['mainSlabPhotoUrl'].value as src" [src]="src" class="media-preview"/>
+                <img *ngIf="f['mainSlabPhotoUrl'].value as src" [src]="src | cdnImg:'card'" class="media-preview"/>
                 <span class="media-placeholder" *ngIf="!f['mainSlabPhotoUrl'].value">Upload Image<br/><small>JPG, PNG (Max 5MB)</small></span>
                 <input type="file" accept="image/*" (change)="onMediaSelected($event, 'mainSlabPhotoUrl')" hidden/>
               </label>
@@ -510,7 +510,7 @@
             <div class="media-tile">
               <span class="media-label">Bookmatch Photo</span>
               <label class="media-drop">
-                <img *ngIf="f['bookmatchPhotoUrl'].value as src" [src]="src" class="media-preview"/>
+                <img *ngIf="f['bookmatchPhotoUrl'].value as src" [src]="src | cdnImg:'card'" class="media-preview"/>
                 <span class="media-placeholder" *ngIf="!f['bookmatchPhotoUrl'].value">Upload Image<br/><small>JPG, PNG (Max 5MB)</small></span>
                 <input type="file" accept="image/*" (change)="onMediaSelected($event, 'bookmatchPhotoUrl')" hidden/>
               </label>
@@ -521,7 +521,7 @@
             <div class="media-tile">
               <span class="media-label">Block Photo</span>
               <label class="media-drop">
-                <img *ngIf="f['blockPhotoUrl'].value as src" [src]="src" class="media-preview"/>
+                <img *ngIf="f['blockPhotoUrl'].value as src" [src]="src | cdnImg:'card'" class="media-preview"/>
                 <span class="media-placeholder" *ngIf="!f['blockPhotoUrl'].value">Upload Image<br/><small>JPG, PNG (Max 5MB)</small></span>
                 <input type="file" accept="image/*" (change)="onMediaSelected($event, 'blockPhotoUrl')" hidden/>
               </label>
@@ -532,7 +532,7 @@
             <div class="media-tile">
               <span class="media-label">Mine / Quarry Photo</span>
               <label class="media-drop">
-                <img *ngIf="f['mineQuarryPhotoUrl'].value as src" [src]="src" class="media-preview"/>
+                <img *ngIf="f['mineQuarryPhotoUrl'].value as src" [src]="src | cdnImg:'card'" class="media-preview"/>
                 <span class="media-placeholder" *ngIf="!f['mineQuarryPhotoUrl'].value">Upload Image<br/><small>JPG, PNG (Max 5MB)</small></span>
                 <input type="file" accept="image/*" (change)="onMediaSelected($event, 'mineQuarryPhotoUrl')" hidden/>
               </label>
@@ -543,7 +543,7 @@
             <div class="media-tile">
               <span class="media-label">Quarry / Mine Video (Optional)</span>
               <label class="media-drop">
-                <video *ngIf="f['quarryVideoUrl'].value as src" [src]="src" class="media-preview" controls></video>
+                <video *ngIf="f['quarryVideoUrl'].value as src" [src]="src" class="media-preview" controls preload="metadata"></video>
                 <span class="media-placeholder" *ngIf="!f['quarryVideoUrl'].value">Upload Video<br/><small>MP4 (Max 50MB)</small></span>
                 <input type="file" accept="video/*" (change)="onMediaSelected($event, 'quarryVideoUrl')" hidden/>
               </label>
@@ -554,7 +554,7 @@
             <div class="media-tile">
               <span class="media-label">360&deg; View (Optional)</span>
               <label class="media-drop">
-                <img *ngIf="f['view360Url'].value as src" [src]="src" class="media-preview"/>
+                <img *ngIf="f['view360Url'].value as src" [src]="src | cdnImg:'card'" class="media-preview"/>
                 <span class="media-placeholder" *ngIf="!f['view360Url'].value">Upload 360&deg; Image<br/><small>JPG, PNG</small></span>
                 <input type="file" accept="image/*" (change)="onMediaSelected($event, 'view360Url')" hidden/>
               </label>
@@ -750,7 +750,7 @@
     <div class="cat-grid" *ngIf="!isLoading && items.length > 0">
       <div class="cat-card" *ngFor="let item of items" (click)="viewMarble(item.id)">
         <div class="cat-card-img-wrap">
-          <img *ngIf="item['mainSlabPhotoUrl']" [src]="item['mainSlabPhotoUrl']" [alt]="item['alternateTradeName'] || item.itemCode" class="cat-card-img"/>
+          <img *ngIf="item['mainSlabPhotoUrl']" [src]="item['mainSlabPhotoUrl'] | cdnImg:'card'" [alt]="item['alternateTradeName'] || item.itemCode" class="cat-card-img" loading="lazy" decoding="async"/>
           <div class="cat-card-img-placeholder" *ngIf="!item['mainSlabPhotoUrl']">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
               <rect x="3" y="3" width="18" height="18" rx="2"/>

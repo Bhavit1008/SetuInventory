@@ -32,7 +32,7 @@
     <div class="arch-grid" *ngIf="filteredArchitects.length; else emptyState">
       <div class="arch-tile" *ngFor="let a of filteredArchitects" (click)="openProfile(a)">
         <div class="arch-tile-photo">
-          <img *ngIf="a.photoUrl" [src]="a.photoUrl" [alt]="a.companyName">
+          <img *ngIf="a.photoUrl" [src]="a.photoUrl | cdnImg:'small'" [alt]="a.companyName" loading="lazy">
           <svg *ngIf="!a.photoUrl" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 21V8l9-5.5L21 8v13" stroke-linejoin="round"/><path d="M9 21v-6h6v6"/></svg>
           <span class="arch-pill" [ngClass]="statusPillClass(a.status)" style="position:absolute;top:8px;right:8px;">{{ a.status || 'Research' }}</span>
         </div>

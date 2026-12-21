@@ -7,6 +7,8 @@ import { ProductService } from '../services/product.service';
 import { Platform } from '@angular/cdk/platform';
 import { ToastService } from '../services/toast.service';
 import { firstValueFrom } from 'rxjs';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
+import { subGodownsFor } from '../model/godowns';
 
 interface CatalogueItem {
   id: string;
@@ -19,7 +21,7 @@ interface CatalogueItem {
 @Component({
   selector: 'app-blocks-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, CdnImgPipe],
   templateUrl: './blocks-management.component.html',
   styleUrl: './blocks-management.component.css'
 })
@@ -91,7 +93,22 @@ export class BlocksManagementComponent implements OnInit {
 
   selectOption(controlName: string, value: string): void {
     this.blockFormGroup.get(controlName)?.setValue(value);
+    if (controlName === 'godownLocation') this.applySubGodownRule();
     this.openDropdown = null;
+  }
+
+  /** Sub-godowns of the selected godown — [] hides the Sub Godown field. */
+  get subGodownOptions(): string[] {
+    return subGodownsFor(this.blockFormGroup?.get('godownLocation')?.value);
+  }
+
+  /** Sub Godown is required only for a godown split into sub-godowns (Kishangarh), and cleared when it doesn't belong to the selected godown. */
+  private applySubGodownRule(): void {
+    const sub = this.blockFormGroup.get('subGodown')!;
+    const options = this.subGodownOptions;
+    if (!options.includes(sub.value)) sub.setValue('');
+    sub.setValidators(options.length ? Validators.required : null);
+    sub.updateValueAndValidity();
   }
 
   @HostListener('document:click')
@@ -213,6 +230,7 @@ export class BlocksManagementComponent implements OnInit {
       id:             new FormControl(data?.id),
       productCode:    new FormControl(data?.productCode    || '', Validators.required),
       godownLocation: new FormControl(data?.godownLocation || '', Validators.required),
+      subGodown:      new FormControl(data?.subGodown      || ''),
       productQuality: new FormControl(data?.productQuality || '', Validators.required),
       productLength:  new FormControl(data?.productLength  || '', Validators.required),
       productWidth:   new FormControl(data?.productWidth   || '', Validators.required),
@@ -228,6 +246,7 @@ export class BlocksManagementComponent implements OnInit {
       origin:         new FormControl(data?.origin         || ''),
       material:       new FormControl(data?.material       || ''),
     });
+    this.applySubGodownRule();
   }
 
   // ── Save ───────────────────────────────────────
@@ -296,6 +315,7 @@ export class BlocksManagementComponent implements OnInit {
       category:       'Block',
       productCode:    value.productCode,
       godownLocation: value.godownLocation,
+      subGodown:      this.subGodownOptions.length ? (value.subGodown || '') : '',
       productQuality: value.productQuality,
       productLength:  value.productLength,
       productWidth:   value.productWidth,

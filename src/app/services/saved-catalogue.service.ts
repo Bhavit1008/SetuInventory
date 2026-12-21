@@ -19,11 +19,16 @@ export interface SavedCatalogue {
 
   selectedSlabIds?: string[];
   customRates?: Record<string, number>;
+  /** slabId -> catalogue-only note for that slab. */
+  customNotes?: Record<string, string>;
 
   layoutFormat?: string;
   infoFields?: string[];
   companyFields?: string[];
   validity?: string;
+  salespersonName?: string;
+  salespersonContact?: string;
+  catalogueNote?: string;
 
   createdAt?: number;
   updatedAt?: number;

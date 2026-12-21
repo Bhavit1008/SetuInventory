@@ -633,3 +633,8 @@
   .save-bar .btn-outline { order: 2; }
   .save-bar .btn-primary { order: 1; }
 }
+
+/* Trade Name Abbreviation / Color feed straight into the generated slab/item code, so they're shown (and saved — see save()) in uppercase. */
+.uppercase-input {
+  text-transform: uppercase;
+}

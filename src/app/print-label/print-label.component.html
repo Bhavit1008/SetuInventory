@@ -1,0 +1,97 @@
+<div class="print-page">
+
+  <!-- ── On-screen controls (hidden on print) ── -->
+  <div class="controls-bar">
+    <button type="button" class="back-btn" (click)="goBack()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      Back
+    </button>
+    <button type="button" class="print-btn" (click)="print()" [disabled]="isLoading || !product.id">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print Label
+    </button>
+  </div>
+
+  <div class="state-msg" *ngIf="isLoading">Loading product…</div>
+  <div class="state-msg" *ngIf="!isLoading && !product.id">
+    <p>{{ loadFailed ? 'This product could not be loaded — it may have been deleted.' : 'Product not found.' }}</p>
+    <button type="button" class="back-btn" (click)="goBack()">Go Back</button>
+  </div>
+
+  <!-- ── The printable label itself ── -->
+  <div class="label-sheet" *ngIf="!isLoading && product.id">
+
+    <div class="label-left">
+      <div class="id-block">
+        <span class="id-label">Product Code</span>
+        <span class="id-value">{{ productCode }}</span>
+      </div>
+      <div class="id-block">
+        <span class="id-label">Product Name</span>
+        <span class="id-value">{{ productName }}</span>
+      </div>
+
+      <div class="spec-grid">
+        <div class="spec-cell">
+          <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="12" height="12" rx="1.5"/><rect x="8" y="8" width="12" height="12" rx="1.5"/></svg>
+          <div class="spec-text"><span class="spec-label">Material</span><span class="spec-value">{{ material }}</span></div>
+        </div>
+        <div class="spec-cell">
+          <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <div class="spec-text"><span class="spec-label">Size</span><span class="spec-value">{{ sizeLabel }}</span></div>
+        </div>
+        <div class="spec-cell">
+          <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 3 3 3 3 9"/><polyline points="21 15 21 21 15 21"/><line x1="3" y1="3" x2="10" y2="10"/><line x1="21" y1="21" x2="14" y2="14"/></svg>
+          <div class="spec-text"><span class="spec-label">Area (sq. ft.)</span><span class="spec-value">{{ areaLabel }}</span></div>
+        </div>
+        <div class="spec-cell">
+          <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="12" y1="2" x2="12" y2="22"/><polyline points="7 7 12 2 17 7"/><polyline points="7 17 12 22 17 17"/></svg>
+          <div class="spec-text"><span class="spec-label">Thickness</span><span class="spec-value">{{ thicknessLabel }}</span></div>
+        </div>
+        <div class="spec-cell">
+          <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <div class="spec-text"><span class="spec-label">No of Slabs</span><span class="spec-value">{{ noOfSlabsLabel }}</span></div>
+        </div>
+        <div class="spec-cell">
+          <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l1.8 4.6L18 8l-4.2 1.4L12 14l-1.8-4.6L6 8l4.2-1.4L12 2z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14z"/></svg>
+          <div class="spec-text"><span class="spec-label">Finishing</span><span class="spec-value">{{ finishingLabel }}</span></div>
+        </div>
+      </div>
+
+      <div class="label-footer">
+        <div class="feature-list">
+          <div class="feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M4 7v2M8 7v3M12 7v2M16 7v3M20 7v2"/><path d="M4 17h16" stroke-linecap="round"/></svg>
+            {{ thicknessLabel !== '—' ? thicknessLabel + ' precision cut' : 'Precision cut' }}
+          </div>
+          <div class="feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 3v18M4 7.5l8 4.5 8-4.5"/></svg>
+            Curated natural surfaces
+          </div>
+          <div class="feature-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 11l9-7 9 7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 10v9a1 1 0 0 0 1 1h3v-6h6v6h3a1 1 0 0 0 1-1v-9"/></svg>
+            Designed for elegant interiors
+          </div>
+        </div>
+        <div class="tagline">&ldquo;A Legacy of Trust,<br>Carved in Stone&rdquo;</div>
+      </div>
+    </div>
+
+    <div class="label-right">
+      <span class="since-badge">Since 1983</span>
+      <div class="brand-mark">
+        <span class="brand-s">S</span>
+        <span class="brand-name">SETU</span>
+      </div>
+      <div class="locations">Banswara &nbsp;|&nbsp; Moradabad &nbsp;|&nbsp; Kishangarh</div>
+      <div class="collection-title">{{ collectionTitle }}<span class="collection-suffix"> COLLECTION</span></div>
+      <div class="collection-sub">Marble and Surfaces</div>
+      <div class="right-divider"></div>
+      <div class="website-row">
+        <span class="website">www.setumarbles.com</span>
+        <img class="qr-code" [src]="qrCodeUrl" alt="QR code" crossorigin="anonymous">
+      </div>
+    </div>
+
+  </div>
+</div>

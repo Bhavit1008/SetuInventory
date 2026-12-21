@@ -10,7 +10,6 @@ import { ViewProductComponent } from './view-product/view-product.component';
 import { InventoryDashboardComponent } from './inventory-dashboard/inventory-dashboard.component';
 import { AddIntransitComponent } from './add-intransit/add-intransit.component';
 import { ApprovalsComponent } from './approvals/approvals.component';
-import { SoldStagingComponent } from './sold-staging/sold-staging.component';
 import { AddCatalogueComponent } from './add-catalogue/add-catalogue.component';
 import { InventoryListComponent } from './inventory-list/inventory-list.component';
 import { ViewMarbleComponent } from './view-marble/view-marble.component';
@@ -29,12 +28,14 @@ export const routes: Routes = [
   { path: 'dashboard',    component: InventoryDashboardComponent,   canActivate: [AuthGuard] },
   { path: 'intransit',    component: AddIntransitComponent,         canActivate: [AuthGuard] },
   { path: 'approvals',    component: ApprovalsComponent,            canActivate: [AuthGuard, AdminGuard] },
-  { path: 'sold-staging', component: SoldStagingComponent,          canActivate: [AuthGuard] },
   { path: 'add-employee', component: AddEmployeeComponent,          canActivate: [AuthGuard, AdminGuard] },
   { path: 'audit-log',    component: AuditLogComponent,             canActivate: [AuthGuard, AdminGuard] },
   { path: 'warehouse/:slug', component: WarehouseComponent,         canActivate: [AuthGuard, AdminGuard] },
+  { path: 'warehouse/:slug/:sub', component: WarehouseComponent,    canActivate: [AuthGuard, AdminGuard] },
   { path: 'sold-slab-details', component: SoldSlabDetailsComponent, canActivate: [AuthGuard] },
   { path: 'catalogue-generator', component: CatalogueGeneratorComponent, canActivate: [AuthGuard] },
+  { path: 'print-label', canActivate: [AuthGuard],
+    loadComponent: () => import('./print-label/print-label.component').then(m => m.PrintLabelComponent) },
   { path: 'catalogue',           component: AddCatalogueComponent, canActivate: [AuthGuard, CatalogueGuard] },
   { path: 'catalogue/edit/:id',  component: AddCatalogueComponent, canActivate: [AuthGuard, CatalogueGuard] },
   { path: 'view-marble/:id',     component: ViewMarbleComponent,   canActivate: [AuthGuard, CatalogueGuard] },

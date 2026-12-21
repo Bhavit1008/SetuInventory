@@ -6,6 +6,7 @@ export interface InventoryFilterSnapshot {
   sortField: 'none' | 'number' | 'date';
   sortDirection: 'asc' | 'desc';
   pageNumber: number;
+  quickSearch?: string;
 }
 
 /**

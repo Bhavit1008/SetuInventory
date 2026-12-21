@@ -3,8 +3,11 @@
   <header class="wh-toolbar">
     <button class="icon-btn" (click)="goBack()" aria-label="Back">&larr;</button>
     <div class="wh-titles">
-      <div class="wh-breadcrumb">Warehouses <span class="crumb-sep">&rsaquo;</span> {{ location }} Godown</div>
-      <h1>{{ location }} Godown</h1>
+      <div class="wh-breadcrumb">
+        Warehouses <span class="crumb-sep">&rsaquo;</span> {{ location }} Godown
+        <ng-container *ngIf="selectedSub"><span class="crumb-sep">&rsaquo;</span> {{ selectedSubLabel }}</ng-container>
+      </div>
+      <h1>{{ location }} Godown<span class="wh-sub-title" *ngIf="selectedSub"> &middot; {{ selectedSubLabel }}</span></h1>
     </div>
     <label class="wh-select-wrap">
       <span class="wh-select-label">Select Warehouse</span>
@@ -13,6 +16,20 @@
       </select>
     </label>
   </header>
+
+  <!-- Sub-godown tabs (Kishangarh: Showroom / Main Godown / Small Godown) -->
+  <nav class="sub-tabs" *ngIf="subGodowns.length && !isLoading" aria-label="Sub godowns">
+    <button type="button" class="sub-tab" [class.active]="!selectedSub" (click)="openSub('')">
+      All <span class="sub-count">{{ subCount('') }}</span>
+    </button>
+    <button type="button" class="sub-tab" *ngFor="let s of subGodowns" [class.active]="selectedSub === s" (click)="openSub(s)">
+      {{ s }} <span class="sub-count">{{ subCount(s) }}</span>
+    </button>
+    <button type="button" class="sub-tab sub-tab-unassigned" [class.active]="selectedSub === unassignedSlug" (click)="openSub(unassignedSlug)"
+            title="Items at this godown that haven't been given a sub godown yet">
+      Not assigned <span class="sub-count">{{ subCount(unassignedSlug) }}</span>
+    </button>
+  </nav>
 
   <div *ngIf="isLoading" class="skeleton-row">
     <div *ngFor="let _ of [1,2,3,4,5]" class="skeleton-card"></div>
@@ -132,10 +149,31 @@
           <button type="button" class="clear-btn" *ngIf="hasActiveFilter" (click)="resetFilters()">Clear</button>
         </div>
 
+        <div class="move-bar" *ngIf="subGodowns.length && selectedIds.size">
+          <span class="move-count"><strong>{{ selectedIds.size }}</strong> lot{{ selectedIds.size === 1 ? '' : 's' }} selected</span>
+          <label class="move-label">
+            Move to
+            <select [(ngModel)]="moveTarget" aria-label="Sub godown to move the selected lots to">
+              <option value="" disabled>Select sub godown</option>
+              <option *ngFor="let s of subGodowns" [value]="s">{{ s }}</option>
+              <option [value]="unassignedSlug">Not assigned</option>
+            </select>
+          </label>
+          <button type="button" class="move-btn" [disabled]="!moveTarget || isMoving" (click)="moveSelected()">
+            {{ isMoving ? 'Moving…' : 'Move' }}
+          </button>
+          <button type="button" class="clear-btn" (click)="clearSelection()">Clear selection</button>
+        </div>
+
         <div class="table-scroll" *ngIf="pagedLots.length">
           <table class="wh-table">
             <thead>
               <tr>
+                <th class="th-check" *ngIf="subGodowns.length">
+                  <input type="checkbox" [checked]="allFilteredSelected" (change)="toggleAllFiltered()"
+                         [attr.aria-label]="'Select all ' + filteredLots.length + ' lots in this view'"
+                         title="Select every lot matching these filters (all pages)">
+                </th>
                 <th>Lot No.</th>
                 <th>Block No.</th>
                 <th>Size (ft)</th>
@@ -143,11 +181,15 @@
                 <th>Finish</th>
                 <th>No. of Slabs</th>
                 <th>Total Sqft</th>
+                <th *ngIf="subGodowns.length">Sub Godown</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let lot of pagedLots" (click)="viewProduct(lot)" class="wh-row">
+              <tr *ngFor="let lot of pagedLots" (click)="viewProduct(lot)" class="wh-row" [class.row-selected]="isSelected(lot)">
+                <td class="td-check" *ngIf="subGodowns.length" (click)="$event.stopPropagation()">
+                  <input type="checkbox" [checked]="isSelected(lot)" (change)="toggleSelected(lot, $event)" [attr.aria-label]="'Select ' + lotNumber(lot)">
+                </td>
                 <td class="td-code">{{ lotNumber(lot) }}</td>
                 <td class="td-mono">{{ blockNumber(lot) }}</td>
                 <td class="td-mono">{{ lotSize(lot) }}</td>
@@ -155,14 +197,19 @@
                 <td>{{ lot.productFinished || '—' }}</td>
                 <td class="td-mono">{{ lotSlabCount(lot) | number }}</td>
                 <td class="td-mono">{{ productSqft(lot) | number:'1.0-0' }}</td>
+                <td *ngIf="subGodowns.length">
+                  <span class="sub-pill" *ngIf="lot.subGodown; else noSub">{{ lot.subGodown }}</span>
+                  <ng-template #noSub><span class="sub-none">Not assigned</span></ng-template>
+                </td>
                 <td><span class="status-pill" [ngClass]="getStatusClass(lot.status)">{{ lot.status || '—' }}</span></td>
               </tr>
             </tbody>
             <tfoot>
               <tr>
-                <td colspan="5">Total</td>
+                <td [attr.colspan]="subGodowns.length ? 6 : 5">Total</td>
                 <td class="td-mono">{{ filteredTotalSlabs | number }}</td>
                 <td class="td-mono">{{ filteredTotalSqft | number:'1.0-0' }} sqft</td>
+                <td *ngIf="subGodowns.length"></td>
                 <td></td>
               </tr>
             </tfoot>

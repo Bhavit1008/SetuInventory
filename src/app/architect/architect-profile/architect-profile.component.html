@@ -33,7 +33,7 @@
     <div class="tab-panel" *ngIf="activeTab==='overview'">
       <div class="ov-layout">
         <div class="ov-photo">
-          <img *ngIf="a.photoUrl" [src]="a.photoUrl" [alt]="a.companyName">
+          <img *ngIf="a.photoUrl" [src]="a.photoUrl | cdnImg:'card'" [alt]="a.companyName">
           <svg *ngIf="!a.photoUrl" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 21V8l9-5.5L21 8v13" stroke-linejoin="round"/><path d="M9 21v-6h6v6"/></svg>
         </div>
         <div class="ov-info">

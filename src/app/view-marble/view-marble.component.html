@@ -185,27 +185,27 @@
         <div class="media-view-grid">
           <div class="media-view-tile" *ngIf="m['mainSlabPhotoUrl']">
             <span class="media-view-label">Main Slab Photo</span>
-            <img [src]="m['mainSlabPhotoUrl']" [alt]="m['stoneFamily']"/>
+            <img [src]="m['mainSlabPhotoUrl'] | cdnImg:'card'" loading="lazy" [alt]="m['stoneFamily']"/>
           </div>
           <div class="media-view-tile" *ngIf="m['bookmatchPhotoUrl']">
             <span class="media-view-label">Bookmatch Photo</span>
-            <img [src]="m['bookmatchPhotoUrl']" [alt]="m['stoneFamily']"/>
+            <img [src]="m['bookmatchPhotoUrl'] | cdnImg:'card'" loading="lazy" [alt]="m['stoneFamily']"/>
           </div>
           <div class="media-view-tile" *ngIf="m['blockPhotoUrl']">
             <span class="media-view-label">Block Photo</span>
-            <img [src]="m['blockPhotoUrl']" [alt]="m['stoneFamily']"/>
+            <img [src]="m['blockPhotoUrl'] | cdnImg:'card'" loading="lazy" [alt]="m['stoneFamily']"/>
           </div>
           <div class="media-view-tile" *ngIf="m['mineQuarryPhotoUrl']">
             <span class="media-view-label">Mine / Quarry Photo</span>
-            <img [src]="m['mineQuarryPhotoUrl']" [alt]="m['stoneFamily']"/>
+            <img [src]="m['mineQuarryPhotoUrl'] | cdnImg:'card'" loading="lazy" [alt]="m['stoneFamily']"/>
           </div>
           <div class="media-view-tile" *ngIf="m['quarryVideoUrl']">
             <span class="media-view-label">Quarry / Mine Video</span>
-            <video [src]="m['quarryVideoUrl']" controls></video>
+            <video [src]="m['quarryVideoUrl']" controls preload="metadata"></video>
           </div>
           <div class="media-view-tile" *ngIf="m['view360Url']">
             <span class="media-view-label">360&deg; View</span>
-            <img [src]="m['view360Url']" [alt]="m['stoneFamily']"/>
+            <img [src]="m['view360Url'] | cdnImg:'card'" loading="lazy" [alt]="m['stoneFamily']"/>
           </div>
           <p class="no-media" *ngIf="!m['mainSlabPhotoUrl'] && !m['bookmatchPhotoUrl'] && !m['blockPhotoUrl'] && !m['mineQuarryPhotoUrl'] && !m['quarryVideoUrl'] && !m['view360Url']">
             No media uploaded for this marble.

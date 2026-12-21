@@ -1,4 +1,5 @@
 import { CommonModule, Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { ChangeDetectorRef, Component, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -9,9 +10,12 @@ import { SourceBlockDetails } from '../model/source-block-details';
 import { ViewChild, ElementRef } from '@angular/core';
 import { Platform } from '@angular/cdk/platform';
 import { ToastService } from '../services/toast.service';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom, merge } from 'rxjs';
 import { COLLECTION_SHORT_CODE_MAP, COUNTRY_SHORT_CODE_MAP, STONE_FAMILY_SHORT_CODE_MAP, abbreviate } from '../model/catalogue-options';
 import { CatalogueLookupService } from '../services/catalogue-lookup.service';
+import { compressImageFile } from '../utils/image-compress';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
+import { subGodownsFor } from '../model/godowns';
 
 /** One Marble Master entry — fields needed to build the abbreviated slab code. */
 interface CatalogueMarble {
@@ -29,7 +33,7 @@ interface CatalogueMarble {
 @Component({
   selector: 'app-slabs-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, CdnImgPipe],
   templateUrl: './slabs-management.component.html',
   styleUrl: './slabs-management.component.css'
 })
@@ -58,6 +62,15 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
    * one specific slab piece).
    */
   slabImgPreviews: string[] = [];
+
+  /**
+   * Which of slabImgPreviews is the "favorite" — printed as the thumbnail
+   * everywhere (Inventory, Catalogue Generator, the generated PDF). Null
+   * means none chosen yet; required before saving whenever there's more
+   * than one photo (see normalizeFavoriteImage / saveSlabDetails), and
+   * auto-assigned when there's exactly one.
+   */
+  favoriteGalleryIndex: number | null = null;
 
   // ── Slab-gallery photo camera state (separate from the per-piece camera) ──
   showGalleryCamera = false;
@@ -148,6 +161,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
     private cd: ChangeDetectorRef,
     private catalogueLookup: CatalogueLookupService,
     private location: Location,
+    private router: Router,
   ) {}
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
@@ -225,6 +239,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subs.unsubscribe();
+    this.sqftSubs.unsubscribe();
     this.stopSlabCamera();
     this.stopGalleryCamera();
   }
@@ -258,10 +273,13 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
   buildForm(): void {
     this.stockFormGroup = new FormGroup({
       productCode:       new FormControl(''),
-      slabNumberInput:   new FormControl(''),
+      // Required, and must contain more than just spaces.
+      slabNumberInput:   new FormControl('', [Validators.required, Validators.pattern(/\S/)]),
       /** Computed from the selected marble's codes + slabNumberInput — see updateSlabNumber(). */
       slabNumber:        new FormControl(''),
       godownLocation:    new FormControl('', Validators.required),
+      /** Only shown, and then required, when the godown is split into sub-godowns (Kishangarh) — see wireSubGodown(). */
+      subGodown:         new FormControl(''),
       productFinished:   new FormControl('', Validators.required),
       productLength:     new FormControl(''),
       productWidth:      new FormControl(''),
@@ -274,8 +292,126 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
       sellingCost:       new FormControl(''),
       status:            new FormControl('Available', Validators.required),
       remark:            new FormControl(''),
-      size:              new FormControl('')
+      size:              new FormControl(''),
+      /** Auto-filled from Size L × W (see syncSqftFields) until the user types their own value. */
+      sqftPerSlab:       new FormControl<number | string>(''),
+      /** Auto-filled from sqft/slab × Quantity until the user types their own value. Saved as the product's `size`. */
+      totalSqft:         new FormControl<number | string>(''),
     });
+    this.wireSqftFields();
+    this.wireSubGodown();
+  }
+
+  // ── Editable sqft/slab and sqft total ──────────────────────────────────────
+  // Both start out calculated (L × W / 144, then × Quantity), but either can
+  // be typed over — e.g. when the slab isn't a clean rectangle, or L × W
+  // wasn't measured. A typed value sticks until whatever it's derived from
+  // changes: editing L or W recalculates both, editing Quantity recalculates
+  // the total, and editing sqft/slab recalculates the total from it.
+
+  /** True once the user has typed their own sqft/slab — the L × W calculation then stops overwriting it. */
+  sqftPerSlabEdited = false;
+  /** True once the user has typed their own total — the sqft/slab × Quantity calculation then stops overwriting it. */
+  totalSqftEdited = false;
+  private sqftSubs = new Subscription();
+
+  /** Sub-godowns of the selected godown — [] hides the Sub Godown field. */
+  get subGodownOptions(): string[] {
+    return subGodownsFor(this.stockFormGroup?.get('godownLocation')?.value);
+  }
+
+  /**
+   * Sub Godown is required only for a godown that has sub-godowns; switching
+   * to a godown that doesn't (or to a different split godown) clears it, so
+   * a slab never keeps a sub-godown that isn't in its godown.
+   */
+  private wireSubGodown(): void {
+    const f = this.stockFormGroup;
+    const sub = f.get('subGodown')!;
+    const apply = (location: string) => {
+      const options = subGodownsFor(location);
+      if (!options.includes(sub.value)) sub.setValue('', { emitEvent: false });
+      sub.setValidators(options.length ? Validators.required : null);
+      sub.updateValueAndValidity({ emitEvent: false });
+    };
+    this.sqftSubs.add(f.get('godownLocation')!.valueChanges.subscribe(apply));
+    apply(f.get('godownLocation')!.value);
+  }
+
+  private wireSqftFields(): void {
+    this.sqftSubs.unsubscribe();
+    this.sqftSubs = new Subscription();
+    this.sqftPerSlabEdited = false;
+    this.totalSqftEdited = false;
+    const f = this.stockFormGroup;
+
+    this.sqftSubs.add(merge(f.get('productLength')!.valueChanges, f.get('productWidth')!.valueChanges).subscribe(() => {
+      this.sqftPerSlabEdited = false;
+      this.totalSqftEdited = false;
+      this.syncSqftFields();
+    }));
+    this.sqftSubs.add(f.get('quantity')!.valueChanges.subscribe(() => {
+      this.totalSqftEdited = false;
+      this.syncSqftFields();
+    }));
+    this.sqftSubs.add(f.get('sqftPerSlab')!.valueChanges.subscribe(() => {
+      this.sqftPerSlabEdited = true;
+      this.totalSqftEdited = false;
+      this.syncSqftFields();
+    }));
+    this.sqftSubs.add(f.get('totalSqft')!.valueChanges.subscribe(() => {
+      this.totalSqftEdited = true;
+    }));
+  }
+
+  /** Refills whichever sqft field the user hasn't typed into. emitEvent:false so this doesn't itself count as a user edit. */
+  syncSqftFields(): void {
+    const f = this.stockFormGroup;
+    if (!f) return;
+    if (!this.sqftPerSlabEdited) {
+      f.get('sqftPerSlab')!.setValue(this.calcSqftPerSlab || '', { emitEvent: false });
+    }
+    if (!this.totalSqftEdited) {
+      const total = Math.round((this.sizeSqft * this.totalSlabCount) * 100) / 100;
+      f.get('totalSqft')!.setValue(total || '', { emitEvent: false });
+    }
+  }
+
+  /** Go back to calculating sqft/slab (and the total) from L × W. */
+  resetSqftPerSlab(): void {
+    this.sqftPerSlabEdited = false;
+    this.totalSqftEdited = false;
+    this.syncSqftFields();
+  }
+
+  /** Go back to calculating the total from sqft/slab × Quantity. */
+  resetTotalSqft(): void {
+    this.totalSqftEdited = false;
+    this.syncSqftFields();
+  }
+
+  /**
+   * When reopening a slab, its saved total may have been typed over rather
+   * than calculated. If it doesn't match what L × W × Quantity gives now,
+   * keep the saved figure (showing sqft/slab as that total spread over the
+   * quantity) instead of silently replacing it with the calculation.
+   */
+  private restoreSavedSqft(formData: Product): void {
+    this.syncSqftFields();
+    if (formData.category?.toLowerCase() !== 'slab') return;
+    const saved = Number(formData.size) || 0;
+    if (!saved) return;
+    const calculated = Math.round((this.calcSqftPerSlab * this.totalSlabCount) * 100) / 100;
+    if (Math.abs(saved - calculated) < 0.01) return;
+
+    const f = this.stockFormGroup;
+    const qty = this.totalSlabCount;
+    if (qty > 0) {
+      f.get('sqftPerSlab')!.setValue(Math.round((saved / qty) * 100) / 100, { emitEvent: false });
+      this.sqftPerSlabEdited = true;
+    }
+    f.get('totalSqft')!.setValue(saved, { emitEvent: false });
+    this.totalSqftEdited = true;
   }
 
   /** Fetches every Marble Master entry to populate the Marble Type dropdown. */
@@ -315,7 +451,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
    */
   updateSlabNumber(): void {
     const marble = this.selectedMarble;
-    const number = (this.stockFormGroup.get('slabNumberInput')?.value || '').toString().trim();
+    const number = (this.stockFormGroup.get('slabNumberInput')?.value || '').toString().trim().toUpperCase();
 
     if (!marble) {
       this.stockFormGroup.get('slabNumber')?.setValue(number, { emitEvent: false });
@@ -331,7 +467,10 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
       number
     ].filter(Boolean);
 
-    this.stockFormGroup.get('slabNumber')?.setValue(parts.join('-'), { emitEvent: false });
+    // .toUpperCase() here too — a defensive final pass so an older Marble
+    // Master record saved before Trade Name Abbreviation/Color were forced
+    // uppercase (see add-catalogue's save()) still produces an all-caps code.
+    this.stockFormGroup.get('slabNumber')?.setValue(parts.join('-').toUpperCase(), { emitEvent: false });
   }
 
   /**
@@ -388,23 +527,30 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Real-time per-slab sqft from the SLAB DETAILS "Size L × W" fields —
+   * Per-slab sqft calculated from the SLAB DETAILS "Size L × W" fields —
    * same (L × W) / 144 formula used per-row in the SLAB ENTRY GRID
-   * (see calculateSlabArea). Recomputed on every change-detection pass, so
-   * it stays live as the user types.
+   * (see calculateSlabArea).
    */
-  get sizeSqft(): number {
+  get calcSqftPerSlab(): number {
     const length = parseFloat(this.stockFormGroup?.get('productLength')?.value) || 0;
     const width  = parseFloat(this.stockFormGroup?.get('productWidth')?.value)  || 0;
     return Math.round((length * width / 144) * 100) / 100;
   }
 
+  /** Sqft per slab: the user's typed value if they've entered one, otherwise calculated from L × W. */
+  get sizeSqft(): number {
+    if (this.sqftPerSlabEdited) return parseFloat(this.stockFormGroup?.get('sqftPerSlab')?.value) || 0;
+    return this.calcSqftPerSlab;
+  }
+
   /**
-   * "Overall Sqft" — driven entirely by SLAB DETAILS (Size L × W × Quantity),
-   * independent of whatever is in the SLAB ENTRY GRID. See [[gridPieceCount]]
-   * / totalSlabSqft for the grid's own, separately-tracked total.
+   * "Overall Sqft" — the user's typed total if they've entered one,
+   * otherwise sqft/slab × Quantity. Driven by SLAB DETAILS only, independent
+   * of the SLAB ENTRY GRID (see totalSlabSqft for the grid's own total).
+   * Saved as the product's `size`.
    */
   get sizeTotalSqft(): number {
+    if (this.totalSqftEdited) return parseFloat(this.stockFormGroup?.get('totalSqft')?.value) || 0;
     return Math.round((this.sizeSqft * this.totalSlabCount) * 100) / 100;
   }
 
@@ -437,14 +583,19 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
 
     this.stockFormGroup.patchValue({
       productCode:       formData.productCode      ?? '',
-      slabNumber:        formData.slabNumber       ?? '',
+      // .toUpperCase() here too — the field is now read-only (generated, not
+      // hand-typed), so a legacy slab saved before codes were forced
+      // uppercase gets normalized on display, and keeps that casing if resaved.
+      slabNumber:        (formData.slabNumber || '').toUpperCase(),
       // The small "Slab Code" suffix box has no field of its own on the
       // backend — only the final combined slabNumber is saved. On edit,
       // seed it with that code's own last "-"-separated segment, so it
       // isn't just blank even though it won't exactly reconstruct the
       // original suffix typed when the slab was first built.
-      slabNumberInput:   formData.slabNumber ? formData.slabNumber.split('-').pop() : '',
+      slabNumberInput:   formData.slabNumber ? formData.slabNumber.split('-').pop()!.toUpperCase() : '',
       godownLocation:    formData.godownLocation   ?? '',
+      // After godownLocation, so its change handler doesn't clear this again.
+      subGodown:         formData.subGodown        ?? '',
       productFinished:   formData.productFinished  ?? '',
       productLength:     formData.productLength    ?? '',
       productWidth:      formData.productWidth     ?? '',
@@ -479,10 +630,15 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
         imageUrl:    [item.imageUrl    ?? '']
       })
     );
+    this.restoreSavedSqft(formData);
 
     this.slabImgPreviews = formData.imageUrls?.length
       ? [...formData.imageUrls]
       : formData.imageUrl ? [formData.imageUrl] : [];
+    this.favoriteGalleryIndex = formData.favoriteImageUrl
+      ? this.slabImgPreviews.indexOf(formData.favoriteImageUrl)
+      : -1;
+    this.normalizeFavoriteImage();
     // Quantity was already patched above from the saved product — the grid
     // never writes back into it, so nothing to reconcile here.
     this.cd.detectChanges();
@@ -556,6 +712,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
       imageBase64: new FormControl(''),
       imageUrl:    new FormControl('')
     }));
+    this.syncSqftFields();
   }
 
   /**
@@ -599,6 +756,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
       imageUrl:    new FormControl('')
     }));
     this.calculateTotalSlabSize();
+    this.syncSqftFields();
   }
 
   editSlabPiece(index: number): void {
@@ -620,6 +778,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
     this.slabPieces.splice(index, 1);
     this.slabPieceForm.splice(index, 1);
     this.calculateTotalSlabSize();
+    this.syncSqftFields();
   }
 
   /**
@@ -687,15 +846,13 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
 
   onSlabImageSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    if (input.files?.[0]) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        this.setSlabImage(reader.result as string);
-        input.value = '';   // allow re-selecting the same file
-        this.cd.detectChanges();
-      };
-      reader.readAsDataURL(input.files[0]);
-    }
+    const file = input.files?.[0];
+    if (!file) return;
+    compressImageFile(file).then(dataUrl => {
+      this.setSlabImage(dataUrl);
+      input.value = '';   // allow re-selecting the same file
+      this.cd.detectChanges();
+    }).catch(() => this.toastService.showError('Could not read that photo.'));
   }
 
   removeSlabImage(index: number): void {
@@ -708,13 +865,14 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
   onGalleryImagesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files) {
+      // Resized before they're ever stored, so what gets uploaded on save is
+      // a ~1MB JPEG rather than the multi-MB camera original.
       Array.from(input.files).forEach(file => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          this.slabImgPreviews.push(reader.result as string);
+        compressImageFile(file).then(dataUrl => {
+          this.slabImgPreviews.push(dataUrl);
+          this.normalizeFavoriteImage();
           this.cd.detectChanges();
-        };
-        reader.readAsDataURL(file);
+        }).catch(() => this.toastService.showError(`Could not read ${file.name}.`));
       });
       input.value = '';
     }
@@ -722,6 +880,32 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
 
   removeGalleryImage(index: number): void {
     this.slabImgPreviews.splice(index, 1);
+    if (this.favoriteGalleryIndex === index) {
+      this.favoriteGalleryIndex = null;
+    } else if (this.favoriteGalleryIndex != null && this.favoriteGalleryIndex > index) {
+      this.favoriteGalleryIndex--;
+    }
+    this.normalizeFavoriteImage();
+  }
+
+  setFavoriteImage(index: number): void {
+    this.favoriteGalleryIndex = index;
+  }
+
+  /**
+   * Keeps favoriteGalleryIndex honest after any gallery change: auto-picks
+   * the only photo when there's just one, clears it entirely when there
+   * are none, and drops a now out-of-range index (shouldn't normally
+   * happen, just defensive).
+   */
+  private normalizeFavoriteImage(): void {
+    if (this.slabImgPreviews.length === 0) {
+      this.favoriteGalleryIndex = null;
+    } else if (this.slabImgPreviews.length === 1) {
+      this.favoriteGalleryIndex = 0;
+    } else if (this.favoriteGalleryIndex != null && (this.favoriteGalleryIndex < 0 || this.favoriteGalleryIndex >= this.slabImgPreviews.length)) {
+      this.favoriteGalleryIndex = null;
+    }
   }
 
   openGalleryCamera(): void {
@@ -748,6 +932,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
     canvas.height = video.videoHeight;
     canvas.getContext('2d')?.drawImage(video, 0, 0);
     this.slabImgPreviews.push(canvas.toDataURL('image/jpeg', 0.85));
+    this.normalizeFavoriteImage();
     this.closeGalleryCamera();
   }
 
@@ -890,7 +1075,16 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
     if (!slabForm) return;
     this.submitted = true;
 
+    if (this.stockFormGroup.get('slabNumberInput')?.invalid) {
+      this.toastService.showError('Enter a Slab Code before saving.');
+    }
     if (this.stockFormGroup.invalid) return;
+
+    this.normalizeFavoriteImage();
+    if (this.slabImgPreviews.length > 1 && this.favoriteGalleryIndex == null) {
+      this.toastService.showError('Mark one slab photo as the favorite (star icon) before saving — it\'s used as the thumbnail everywhere.');
+      return;
+    }
 
     this.syncAllSlabPieces();
 
@@ -909,23 +1103,49 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
 
     this.uploadGalleryImages().then(urls => {
       this.saveSlab(slabForm, urls);
-    }).catch(() => {
+    }).catch((err: Error) => {
       this.isSubmitting = false;
-      this.toastService.showError('Image upload failed.');
+      this.toastService.showError(err?.message || 'Image upload failed.');
     });
   }
 
   private async uploadGalleryImages(): Promise<string[]> {
     const urls: string[] = [];
-    for (const img of this.slabImgPreviews) {
-      if (img.startsWith('data:')) {
-        const url = await firstValueFrom(this.productService.uploadImage(img));
-        urls.push(url);
-      } else {
+    const total = this.slabImgPreviews.length;
+    for (let i = 0; i < total; i++) {
+      const img = this.slabImgPreviews[i];
+      if (!img.startsWith('data:')) {
         urls.push(img);
+        continue;
+      }
+      try {
+        urls.push(await this.uploadWithRetry(img));
+      } catch (err) {
+        throw new Error(`Photo ${i + 1} of ${total} could not be uploaded — ${this.describeUploadError(err)}`);
       }
     }
     return urls;
+  }
+
+  /** One retry for network blips and a cold-starting server (5xx); a rejected file (4xx) isn't retried since it would just fail again. */
+  private async uploadWithRetry(dataUrl: string): Promise<string> {
+    try {
+      return await firstValueFrom(this.productService.uploadImage(dataUrl));
+    } catch (err: any) {
+      const status = err?.status ?? 0;
+      if (status !== 0 && status < 500) throw err;
+      await new Promise(r => setTimeout(r, 1500));
+      return await firstValueFrom(this.productService.uploadImage(dataUrl));
+    }
+  }
+
+  private describeUploadError(err: any): string {
+    const status = err?.status ?? 0;
+    const serverMsg = typeof err?.error === 'string' ? err.error.trim() : '';
+    if (status === 0) return 'no connection to the server. Check the internet connection and try again.';
+    if (status === 413) return 'the photo is too large. Try a smaller photo.';
+    if (serverMsg && serverMsg.length < 200 && !serverMsg.startsWith('<')) return serverMsg;
+    return `server error (${status}). Please try again.`;
   }
 
   private saveSlab(slabForm: any, imageUrls: string[]): void {
@@ -943,11 +1163,17 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
   }
 
   private afterSave(): void {
+    // Editing an existing slab (not converting a block into one) returns to
+    // that slab's own view page — i.e. back to where "Edit" was clicked from
+    // — rather than leaving the user sitting on a blank Add Slab form.
+    const returnToProductId = (this.isUpdate && !this.isConvertingBlock) ? this.productId : null;
+
     this.buildForm();
     this.slabPieces       = [];
     this.slabPieceForm    = [];
     this.blockData        = null;
     this.slabImgPreviews  = [];
+    this.favoriteGalleryIndex = null;
     this.sourceBlockSnapshot = null;
     this.selectedMarble   = null;
     this.toastService.showSuccess(
@@ -956,6 +1182,10 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
     this.isUpdate    = false;
     this.isSubmitting = false;
     this.submitted   = false;
+
+    if (returnToProductId != null) {
+      this.router.navigate(['/view-product'], { queryParams: { id: returnToProductId } });
+    }
   }
 
   /**
@@ -978,6 +1208,7 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
       productCode:       slab.value.productCode,
       slabNumber:        slab.value.slabNumber,
       godownLocation:    slab.value.godownLocation,
+      subGodown:         this.subGodownOptions.length ? (slab.value.subGodown || '') : '',
       productFinished:   slab.value.productFinished,
       productLength:     parseFloat(slab.value.productLength) || 0,
       productWidth:      parseFloat(slab.value.productWidth)  || 0,
@@ -1000,6 +1231,10 @@ export class SlabsManagementComponent implements OnInit, OnDestroy {
       pieces:            this.slabPieces,
       imageUrl:          imageUrls[0] || '',
       imageUrls:         imageUrls,
+      // The photo marked as favorite — used as the thumbnail everywhere
+      // (Inventory, Catalogue Generator, the generated PDF) instead of
+      // always defaulting to the first uploaded photo.
+      favoriteImageUrl:  (this.favoriteGalleryIndex != null ? imageUrls[this.favoriteGalleryIndex] : imageUrls[0]) || '',
       sourceBlock:       this.sourceBlockSnapshot
     };
   }

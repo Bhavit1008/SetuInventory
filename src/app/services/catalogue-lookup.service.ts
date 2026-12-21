@@ -27,6 +27,12 @@ export class CatalogueLookupService {
     await this.loadPromise;
   }
 
+  /** Drops the cache and refetches — called after a Marble Master entry is added, edited or deleted, so trade-name filters pick it up without a page reload. */
+  async refresh(): Promise<void> {
+    this.loadPromise = this.fetchAll();
+    await this.loadPromise;
+  }
+
   private async fetchAll(): Promise<void> {
     try {
       const items = await firstValueFrom(this.http.get<CatalogueMarbleRef[]>('https://setu-crm.onrender.com/catalogue/all'));
@@ -56,5 +62,19 @@ export class CatalogueLookupService {
   /** Collection name from the linked Marble Master entry, when there is one. */
   collectionName(p: Product): string {
     return this.getItem(p.catalogueItemId)?.collectionName || '';
+  }
+
+  /** Every distinct Trade Name on record in Marble Master, uppercased (matching stoneType()'s casing) and alphabetically sorted — for populating a "filter by trade name" dropdown. */
+  allTradeNames(): string[] {
+    const names = new Set<string>();
+    this.itemById.forEach(item => {
+      if (item.alternateTradeName) names.add(item.alternateTradeName.toUpperCase());
+    });
+    return Array.from(names).sort();
+  }
+
+  /** Whether a product's Stone Type (its trade name, or Quality for older unlinked records) is the given trade name — case-insensitive. */
+  matchesTradeName(p: Product, tradeName: string): boolean {
+    return this.stoneType(p).trim().toLowerCase() === tradeName.trim().toLowerCase();
   }
 }

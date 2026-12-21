@@ -87,7 +87,7 @@
       <div class="recent-list" *ngIf="recentArchitects.length; else noRecent">
         <div class="recent-item" *ngFor="let a of recentArchitects" (click)="openArchitect(a.id)">
           <div class="recent-avatar">
-            <img *ngIf="a.photoUrl" [src]="a.photoUrl" [alt]="a.companyName">
+            <img *ngIf="a.photoUrl" [src]="a.photoUrl | cdnImg:'small'" [alt]="a.companyName" loading="lazy">
             <span *ngIf="!a.photoUrl">{{ a.companyName.charAt(0) }}</span>
           </div>
           <div class="follow-body">

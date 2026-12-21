@@ -1,1 +1,92 @@
 /* You can add global styles to this file, and also import other style files */
+
+/* ── Page transition: each page fades and rises in as you navigate ── */
+.app-shell > .main-area > *:not(router-outlet) { animation: page-enter .35s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes page-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell > .main-area > *:not(router-outlet) { animation: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Ice glass with orange — app-wide.
+   The orange glow lives on the app shell; every page's own backdrop is
+   made transparent so it shows through, and each page's cards / panels
+   become frosted glass. Inputs, dropdowns, pop-ups and modals keep their
+   solid backgrounds (--bg-card) so they stay readable.
+   !important is used on the glass surfaces because component styles are
+   scoped (and some have dark-mode variants) and would otherwise win.
+   ══════════════════════════════════════════════════════════════════════ */
+.app-shell {
+  --glass-bg: rgba(255, 255, 255, 0.60);
+  --glass-bg-strong: rgba(255, 255, 255, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-edge: rgba(227, 82, 5, 0.16);
+  --glass-shadow: 0 8px 32px rgba(227, 82, 5, 0.09), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --bg-card-soft: rgba(248, 249, 251, 0.70);
+  background:
+    radial-gradient(46rem 32rem at 96% -6%, rgba(255, 138, 76, 0.28), transparent 65%),
+    radial-gradient(38rem 30rem at 12% 42%, rgba(255, 176, 120, 0.22), transparent 65%),
+    radial-gradient(44rem 30rem at 70% 108%, rgba(227, 82, 5, 0.13), transparent 65%),
+    linear-gradient(160deg, #FFF8F3 0%, #FDF3EC 45%, #FFF6F0 100%) !important;
+  background-attachment: fixed !important;
+}
+.app-shell.theme-dark {
+  --glass-bg: rgba(30, 33, 40, 0.58);
+  --glass-bg-strong: rgba(30, 33, 40, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-edge: rgba(240, 106, 56, 0.22);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(240, 106, 56, 0.05);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --bg-card-soft: rgba(36, 40, 50, 0.65);
+  background:
+    radial-gradient(46rem 32rem at 96% -6%, rgba(240, 106, 56, 0.20), transparent 65%),
+    radial-gradient(38rem 30rem at 12% 42%, rgba(255, 138, 76, 0.10), transparent 65%),
+    radial-gradient(44rem 30rem at 70% 108%, rgba(227, 82, 5, 0.13), transparent 65%),
+    linear-gradient(160deg, #15171C 0%, #1A1C22 50%, #16181D 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* Each page's own backdrop → transparent, so the glow shows through. */
+.app-shell .main-area :is(
+  .emp-page, .audit-page, .block-page, .slab-page, .view-page, .inv-page, .wh-page,
+  .cg-page, .approvals-page, .ssd-page, .cat-page, .arch-page
+) {
+  background: transparent !important;
+}
+
+/* Frosted-glass cards and panels on every page. */
+.app-shell .main-area :is(
+  .section-card, .section-card-wide, .request-card, .cg-filterbar, .cg-table-col,
+  .list-card, .panel-card, .hero-card, .action-bar, .variety-panel, .detail-panel,
+  .cat-card, .arch-card, .arch-stat-card, .arch-tile, .stat-card, .panel,
+  .charts1 > div, .charts2 > div
+) {
+  background: var(--glass-bg) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-shine), var(--glass-shadow) !important;
+  transition: background-color .25s ease, border-color .25s ease, box-shadow .25s ease, transform .2s ease;
+}
+/* Orange edge light on hover for clickable cards. */
+.app-shell .main-area :is(.request-card, .cat-card, .arch-tile, .arch-stat-card, .stat-card):hover {
+  background: var(--glass-bg-strong) !important;
+  border-color: rgba(227, 82, 5, 0.35) !important;
+  box-shadow: var(--glass-shine), 0 12px 34px rgba(227, 82, 5, 0.16), 0 0 0 3px rgba(227, 82, 5, 0.05) !important;
+}
+
+/* Table rows in glass panels: faint orange wash on hover. */
+.app-shell .main-area :is(.list-card, .detail-panel, .arch-card, .cg-table-col, .section-card) tbody tr:hover > td {
+  background-color: rgba(227, 82, 5, 0.05);
+}
+
+/* Browsers without backdrop-filter: solid cards instead of see-through ones. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-shell .main-area :is(
+    .section-card, .section-card-wide, .request-card, .cg-filterbar, .cg-table-col,
+    .list-card, .panel-card, .hero-card, .action-bar, .variety-panel, .detail-panel,
+    .cat-card, .arch-card, .arch-stat-card, .arch-tile, .stat-card, .panel,
+    .charts1 > div, .charts2 > div
+  ) { background: var(--bg-card) !important; }
+}

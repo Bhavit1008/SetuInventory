@@ -2,7 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule, RouterOutlet } from '@angular/router';
-import { Router, NavigationEnd } from '@angular/router';
+import { Router, NavigationEnd, NavigationStart, NavigationCancel, NavigationError } from '@angular/router';
+import { LoadingService } from './services/loading.service';
+import { subGodownsFor, subGodownSlug } from './model/godowns';
 import { ToastService } from './services/toast.service';
 import { LayoutService } from './services/layout.service';
 import { AuthService } from './services/auth.service';
@@ -26,11 +28,23 @@ export class AppComponent implements OnInit, OnDestroy {
   closing = false;
   isLoginPage = true;
   pendingApprovalCount = 0;
-  pendingSoldStagingCount = 0;
   directorySubmenuOpen = false;
   warehousesSubmenuOpen = false;
 
   private routerSub?: Subscription;
+
+  /** Warehouses submenu: each godown, with its sub-godowns nested under it (see model/godowns.ts). */
+  readonly warehouseMenu = ['Kishangarh', 'Banswara', 'Moradabad'].map(label => ({
+    label,
+    slug: label.toLowerCase(),
+    subs: subGodownsFor(label).map(s => ({ label: s, slug: subGodownSlug(s) })),
+  }));
+  private loadingSub?: Subscription;
+  private navSub?: Subscription;
+  private navigating = false;
+  private progressTimer?: ReturnType<typeof setTimeout>;
+  /** Top progress line: shown when something has been loading for over 150 ms (so quick loads don't flicker it), and briefly 'done' as it finishes. */
+  progressState: 'hidden' | 'running' | 'done' = 'hidden';
 
   constructor(
     private router: Router,
@@ -38,18 +52,24 @@ export class AppComponent implements OnInit, OnDestroy {
     public layout: LayoutService,
     public auth: AuthService,
     public approvalService: ApprovalService,
-    private push: PushNotificationService
+    private push: PushNotificationService,
+    private loading: LoadingService,
   ) {}
 
   ngOnInit(): void {
     this.toastService.registerApp(this);
 
+    // Route changes count as loading too, so the progress line covers them.
+    this.navSub = this.router.events.subscribe(e => {
+      if (e instanceof NavigationStart && !this.navigating) { this.navigating = true; this.loading.start(); }
+      if ((e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) && this.navigating) {
+        this.navigating = false; this.loading.stop();
+      }
+    });
+    this.loadingSub = this.loading.active$.subscribe(active => this.updateProgress(active));
+
     this.approvalService.pendingCount.subscribe(() => {
       this.pendingApprovalCount = this.isAdmin ? this.approvalService.getPendingByType('delete').length : 0;
-      // Admin sees everyone's pending sell requests; a store manager sees only the count of their own.
-      this.pendingSoldStagingCount = this.approvalService.getPendingByType('sell')
-        .filter(r => this.isAdmin || r.requestedBy === this.auth.getCurrentUser())
-        .length;
     });
 
     // Init push subscriptions once the user is authenticated
@@ -100,8 +120,24 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  private updateProgress(active: boolean): void {
+    clearTimeout(this.progressTimer);
+    if (active) {
+      if (this.progressState === 'running') return;
+      this.progressTimer = setTimeout(() => this.progressState = 'running', 150);
+    } else if (this.progressState === 'running') {
+      this.progressState = 'done';
+      this.progressTimer = setTimeout(() => this.progressState = 'hidden', 400);
+    } else {
+      this.progressState = 'hidden';
+    }
+  }
+
   ngOnDestroy(): void {
     this.routerSub?.unsubscribe();
+    this.navSub?.unsubscribe();
+    this.loadingSub?.unsubscribe();
+    clearTimeout(this.progressTimer);
   }
 
   get isAdmin(): boolean {
@@ -132,11 +168,6 @@ export class AppComponent implements OnInit, OnDestroy {
 
   openApprovals(): void {
     this.router.navigate(['/approvals']);
-    this.layout.closeNav();
-  }
-
-  openSoldStaging(): void {
-    this.router.navigate(['/sold-staging']);
     this.layout.closeNav();
   }
 

@@ -24,7 +24,7 @@
     <!-- Full-width image gallery -->
     <ng-container *ngIf="productImages.length > 0; else noImgCard">
       <div class="gallery-wrap">
-        <img [src]="productImages[activeImgIdx]" alt="Photo" class="gallery-main-img"
+        <img [src]="productImages[activeImgIdx] | cdnImg:'large'" alt="Photo" class="gallery-main-img"
              (click)="openZoomImg(productImages[activeImgIdx])"/>
         <span class="gallery-count-badge" *ngIf="productImages.length > 1">
           {{ activeImgIdx + 1 }} / {{ productImages.length }}
@@ -37,7 +37,7 @@
                 class="gallery-thumb-btn"
                 [class.thumb-active]="i === activeImgIdx"
                 (click)="activeImgIdx = i">
-          <img [src]="img" class="gallery-thumb-img" [alt]="'Photo ' + (i + 1)">
+          <img [src]="img | cdnImg:'small'" class="gallery-thumb-img" [alt]="'Photo ' + (i + 1)" loading="lazy">
         </button>
       </div>
     </ng-container>
@@ -85,6 +85,10 @@
           <div class="hero-spec" *ngIf="product.godownLocation">
             <span class="spec-label">Location</span>
             <span class="spec-value">{{ product.godownLocation }}</span>
+          </div>
+          <div class="hero-spec" *ngIf="product.subGodown">
+            <span class="spec-label">Sub Godown</span>
+            <span class="spec-value">{{ product.subGodown }}</span>
           </div>
           <div class="hero-spec" *ngIf="product.createdAt">
             <span class="spec-label">Date Added</span>
@@ -284,7 +288,7 @@
             <td class="td-photo">
               <ng-container *ngIf="piece.imageUrl || piece.imageBase64; else noPhoto">
                 <div class="piece-thumb" (click)="openZoom(piece.imageUrl || piece.imageBase64, piece.id)">
-                  <img [src]="piece.imageUrl || piece.imageBase64" [alt]="'Slab ' + piece.id" class="piece-thumb-img">
+                  <img [src]="(piece.imageUrl || piece.imageBase64) | cdnImg:'small'" [alt]="'Slab ' + piece.id" class="piece-thumb-img" loading="lazy">
                 </div>
               </ng-container>
               <ng-template #noPhoto><span class="no-photo-label">—</span></ng-template>
@@ -338,6 +342,12 @@
           <path d="M9 15h1.5a1.5 1.5 0 0 0 0-3H9v5m5-5v5m2-5h-2m0 2h1.7"/>
         </svg>
         {{ isExportingPdf ? 'Exporting...' : 'Export as PDF' }}
+      </button>
+      <button class="btn-action btn-print-label" (click)="printLabel()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+          <polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>
+        </svg>
+        Print Label
       </button>
       <button class="btn-action btn-process"
               *ngIf="product?.category?.toLowerCase() === 'block' && product?.status?.toLowerCase() !== 'process'"
@@ -396,27 +406,28 @@
         </button>
       </ng-container>
 
-      <!-- ── STORE MANAGER: request actions or pending badge ── -->
+      <!-- ── STORE MANAGER: sell directly, request delete ── -->
       <ng-container *ngIf="!isAdmin">
 
-        <!-- Pending request banner -->
+        <!-- Pending request banner — delete only; a sale now applies immediately -->
         <div class="pending-banner" *ngIf="existingPendingRequest">
           <svg viewBox="0 0 20 20" fill="none" width="14" height="14">
             <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>
             <path d="M10 6v4l2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
-          {{ existingPendingRequest.type === 'delete' ? 'Deletion' : 'Sale' }} request pending admin approval
+          Deletion request pending admin approval
         </div>
 
-        <!-- Request buttons when no pending request -->
+        <button class="btn-action btn-sold" (click)="openSoldPopup()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15">
+            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+          </svg>
+          Sold
+        </button>
+
+        <!-- Delete still requires admin approval -->
         <ng-container *ngIf="!existingPendingRequest">
-          <button class="btn-action btn-request-sell" (click)="openSoldPopup()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15">
-              <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
-            </svg>
-            Request Sell
-          </button>
           <button class="btn-action btn-request-delete" (click)="openRequestPopup('delete')">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="15" height="15">
               <polyline points="3 6 5 6 21 6"/>
@@ -446,7 +457,7 @@
       </svg>
     </button>
     <span class="img-popup-label" *ngIf="zoomSlabId !== null">Slab #{{ zoomSlabId }}</span>
-    <img [src]="zoomImgSrc" [alt]="'Slab ' + zoomSlabId" class="img-popup-img"/>
+    <img [src]="zoomImgSrc | cdnImg:'large'" [alt]="'Slab ' + zoomSlabId" class="img-popup-img"/>
   </div>
 </div>
 
@@ -498,8 +509,8 @@
 </div>
 
 <!-- ═══════════════════════════════════════════
-     SOLD DETAILS POPUP
-     (admin: applies immediately · store manager: submits for approval)
+     SOLD DETAILS POPUP — applies immediately for admin and store manager alike;
+     the admin is just notified, not asked to approve.
      ═══════════════════════════════════════════ -->
 <div class="delete-popup-overlay" *ngIf="showSoldPopup" (click)="cancelSoldPopup()">
   <div class="delete-confirm-box sold-popup-box" (click)="$event.stopPropagation()">
@@ -509,9 +520,7 @@
     </svg>
     <p class="delete-msg">
       Mark <strong>{{ displayCode }}</strong> as Sold
-      <br><span class="delete-hint">
-        {{ isAdmin ? 'Enter the sale details below.' : 'Enter the sale details — an admin must approve before it takes effect.' }}
-      </span>
+      <br><span class="delete-hint">Enter the sale details below.</span>
     </p>
 
     <div class="sold-form">
@@ -543,9 +552,9 @@
 
     <div class="delete-actions">
       <button class="btn-cancel-del" (click)="cancelSoldPopup()" [disabled]="isSubmittingSold">Cancel</button>
-      <button class="btn-confirm-del btn-confirm-sold" (click)="isAdmin ? confirmSold() : submitSellRequest()" [disabled]="isSubmittingSold">
-        <ng-container *ngIf="!isSubmittingSold">{{ isAdmin ? 'Confirm Sold' : 'Submit Request' }}</ng-container>
-        <ng-container *ngIf="isSubmittingSold">{{ isAdmin ? 'Saving...' : 'Submitting...' }}</ng-container>
+      <button class="btn-confirm-del btn-confirm-sold" (click)="confirmSold()" [disabled]="isSubmittingSold">
+        <ng-container *ngIf="!isSubmittingSold">Confirm Sold</ng-container>
+        <ng-container *ngIf="isSubmittingSold">Saving...</ng-container>
       </button>
     </div>
   </div>
@@ -580,7 +589,7 @@
     <!-- Details -->
     <ng-container *ngIf="!isLoadingMarble && !marbleNotFound && marble as m">
       <div class="marble-popup-header">
-        <img *ngIf="m['mainSlabPhotoUrl']" [src]="m['mainSlabPhotoUrl']" [alt]="m['stoneFamily']" class="marble-popup-photo"/>
+        <img *ngIf="m['mainSlabPhotoUrl']" [src]="m['mainSlabPhotoUrl'] | cdnImg:'card'" [alt]="m['stoneFamily']" class="marble-popup-photo"/>
         <div class="marble-popup-placeholder" *ngIf="!m['mainSlabPhotoUrl']">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3">
             <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
@@ -630,7 +639,7 @@
 
     <!-- Image gallery -->
     <div class="block-popup-gallery" *ngIf="sourceBlockImages.length; else noBlockImg">
-      <img [src]="sourceBlockImages[blockPopupImgIdx]" alt="Block photo" class="block-popup-img"/>
+      <img [src]="sourceBlockImages[blockPopupImgIdx] | cdnImg:'large'" alt="Block photo" class="block-popup-img"/>
       <ng-container *ngIf="sourceBlockImages.length > 1">
         <button type="button" class="block-popup-nav block-popup-prev"
                 (click)="blockPopupImgIdx = (blockPopupImgIdx + sourceBlockImages.length - 1) % sourceBlockImages.length">&lsaquo;</button>
@@ -676,7 +685,7 @@
       <div class="pdf-header-meta">
         <div class="pdf-meta-item" *ngIf="product.godownLocation">
           <span class="pdf-meta-label">Godown Location</span>
-          <span class="pdf-meta-value">{{ product.godownLocation }}</span>
+          <span class="pdf-meta-value">{{ product.godownLocation }}<ng-container *ngIf="product.subGodown"> &middot; {{ product.subGodown }}</ng-container></span>
         </div>
         <div class="pdf-meta-item">
           <span class="pdf-meta-label">Status</span>
@@ -714,7 +723,7 @@
       <div class="pdf-image-grid" *ngIf="exportGridItems.length; else pdfNoPhotos">
         <div class="pdf-image-cell" *ngFor="let item of exportGridItems">
           <span class="pdf-image-badge">{{ item.label }}</span>
-          <img [src]="item.src" crossorigin="anonymous" class="pdf-image" alt="Photo"/>
+          <img [src]="item.src | cdnImg:'card'" crossorigin="anonymous" class="pdf-image" alt="Photo"/>
         </div>
       </div>
       <ng-template #pdfNoPhotos>

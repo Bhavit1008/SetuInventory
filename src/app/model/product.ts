@@ -8,6 +8,8 @@ export class Product {
   /** The slab's own identifying code — distinct from productCode (which may reference the source block). */
   slabNumber: string = '';
   godownLocation: string = '';
+  /** Sub-godown within godownLocation, for godowns split into several (see model/godowns.ts) — e.g. Kishangarh: Showroom / Main Godown / Small Godown. */
+  subGodown: string = '';
   productQuality: string = '';
   productFinished: string = '';
   productLength: number = 0;
@@ -33,6 +35,8 @@ export class Product {
   pieces: SlabPieces[] = [];
   imageUrl: string = '';
   imageUrls: string[] = [];
+  /** Which of imageUrls (Slabs only, for now) is the chosen thumbnail — used in preference to the piece/gallery fallback everywhere a product's photo is shown. */
+  favoriteImageUrl: string = '';
   origin: string = '';
   material: string = '';
   product: string = '';

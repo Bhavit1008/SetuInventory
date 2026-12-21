@@ -170,6 +170,50 @@
   letter-spacing: normal;
 }
 
+.quick-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  max-width: 280px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-page);
+  color: var(--text-secondary);
+}
+
+.quick-search-box input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.quick-search-clear {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.quick-search-clear:hover {
+  color: var(--accent);
+}
+
+.best-match-note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
 .sort-controls {
   display: flex;
   align-items: center;
@@ -485,7 +529,11 @@
 .status-intransit  { background: #E0E7FF; color: #3730A3; }
 .status-default    { background: var(--bg-card-soft); color: var(--text-secondary); }
 
-.td-actions { text-align: right; }
+.td-actions { text-align: right; white-space: nowrap; }
+
+.row-view-btn + .row-view-btn {
+  margin-left: 6px;
+}
 
 .row-view-btn {
   width: 30px;
@@ -501,6 +549,25 @@
 }
 
 .row-view-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.row-unsold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  margin-left: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: #b4530e;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.row-unsold-btn:hover { border-color: #b4530e; }
+.row-unsold-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ============ Pagination ============ */
 .pagination-bar {
@@ -655,3 +722,7 @@
   .stat-icon { width: 36px; height: 36px; border-radius: 10px; }
   .stat-value { font-size: 17px; }
 }
+
+/* Sub-godown after the godown name ("Kishangarh · Showroom") */
+.row-sub { font-weight: 600; color: #C2410C; }
+:host-context(.theme-dark) .row-sub { color: #FDBA74; }

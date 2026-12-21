@@ -42,12 +42,8 @@ export const STONE_FAMILY_OPTIONS: CodedOption[] = [
   { label: 'Semi Precious Stone', code: 'SPS' },
   { label: 'Gemstone',            code: 'GEM' },
   { label: 'Agate',               code: 'AGA' },
-  { label: 'Italian Marble',      code: 'ITA' },
-  { label: 'Indian Marble',       code: 'IND' },
-  { label: 'Makrana Marble',      code: 'MAK' },
-  { label: 'Carrara Marble',      code: 'CAR' },
-  { label: 'Calacatta Marble',    code: 'CAL' },
-  { label: 'Statuario Marble',    code: 'STA' },
+  { label: 'Slate',               code: 'SLT' },
+  { label: 'Sandstone',           code: 'SND' },
 ];
 
 function toCodeMap(options: CodedOption[]): Record<string, string> {

@@ -565,13 +565,40 @@
   flex-shrink: 0;
 }
 
-.size-sqft-hint {
-  display: block;
-  margin-top: 5px;
-  font-size: 11px;
+/* Editable sqft/slab and sqft total under Size and Quantity */
+.sqft-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sqft-in {
+  width: 110px;
+  flex: 0 0 auto;
   font-weight: 600;
   color: var(--accent);
 }
+
+.sqft-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sqft-reset {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sqft-reset:hover { border-color: var(--accent); }
 
 /* ===== SLAB GRID ===== */
 .add-slab-btn {
@@ -811,11 +838,45 @@
   padding: 0;
 }
 
+.gallery-thumb-fav {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0,0,0,.55);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  padding: 0;
+}
+
+.gallery-thumb-fav.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.gallery-thumb-wrap.is-favorite .gallery-thumb-img {
+  border-color: var(--accent);
+  border-width: 2px;
+}
+
 .gallery-empty {
   padding: 18px var(--card-pad);
   color: var(--text-muted);
   font-size: 13px;
   text-align: center;
+}
+
+.gallery-favorite-hint {
+  margin: 6px var(--card-pad) 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--red, #ff3b30);
 }
 
 /* ===== LIVE SUMMARY ===== */
@@ -856,6 +917,15 @@
 .code-preview-input:focus {
   border-color: var(--accent);
   outline: none;
+}
+
+.code-preview-input[readonly] {
+  cursor: default;
+}
+
+/* Feeds the generated slab code, so it's shown (and persisted) in uppercase. */
+.uppercase-input {
+  text-transform: uppercase;
 }
 
 .summary-stats {

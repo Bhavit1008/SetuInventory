@@ -12,6 +12,8 @@ import { LayoutService } from '../services/layout.service';
 import { AuthService } from '../services/auth.service';
 import { CatalogueLookupService } from '../services/catalogue-lookup.service';
 import { InventoryFilterStateService } from '../services/inventory-filter-state.service';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
+import { matchesSubGodown, subGodownsFor, UNASSIGNED_SUB_GODOWN } from '../model/godowns';
 
 interface StatCard {
   icon: 'cube' | 'scale' | 'layers' | 'check' | 'box';
@@ -39,7 +41,7 @@ interface StatCard {
 @Component({
   selector: 'app-inventory-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgxSkeletonLoaderModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgxSkeletonLoaderModule, CdnImgPipe],
   templateUrl: './inventory-list.component.html',
   styleUrl: './inventory-list.component.css',
 })
@@ -59,6 +61,9 @@ export class InventoryListComponent implements OnInit {
   filterPanelVisible = false;
   filterActive = false;
   filterForm: FormGroup;
+
+  /** Always-visible quick search by slab/block number — independent of (and applied on top of) the advanced filter panel. */
+  quickSearch = '';
 
   /** Optional on-screen sort — 'none' keeps the backend's default (newest-created first). */
   sortField: 'none' | 'number' | 'date' = 'none';
@@ -80,16 +85,8 @@ export class InventoryListComponent implements OnInit {
     { id: 3, label: 'Banswara' },
   ];
 
-  productQuality = [
-    { id: 1, label: 'Banswara White' },
-    { id: 2, label: 'Banswara Purple' },
-    { id: 3, label: 'Torronto' },
-    { id: 4, label: 'Traventine B.' },
-    { id: 5, label: 'Kayampura' },
-    { id: 6, label: 'Morchana Brown' },
-    { id: 7, label: 'Marine Black' },
-    { id: 8, label: 'Kesariya Green' },
-  ];
+  /** Product Quality filter options — every Trade Name in Marble Master, loaded with the inventory (see loadAll), so a newly added marble appears automatically. */
+  productQuality: { label: string }[] = [];
 
   private allStatusOptions = [
     { label: 'Available' },
@@ -214,7 +211,15 @@ export class InventoryListComponent implements OnInit {
       sortField: this.sortField,
       sortDirection: this.sortDirection,
       pageNumber: this.pageNumber,
+      quickSearch: this.quickSearch,
     });
+  }
+
+  /** Live search-as-you-type by slab/block number, layered on top of whatever the advanced filter panel currently has applied. */
+  onQuickSearchChange(): void {
+    this.pageNumber = 0;
+    this.recomputePagination();
+    this.persistState();
   }
 
   constructor(
@@ -230,6 +235,8 @@ export class InventoryListComponent implements OnInit {
   ) {
     this.filterForm = this.fb.group({
       godonLocations: [''],
+      /** Only offered when the location is a split godown (Kishangarh) — see filterSubGodowns. */
+      subGodown: [''],
       productQuality: [''],
       status: [''],
       category: [''],
@@ -245,8 +252,13 @@ export class InventoryListComponent implements OnInit {
       endDate: ['', Validators.required],
       category: [''],
       location: [''],
+      subGodown: [''],
       includeImages: [false],
     });
+
+    // A sub-godown only means something for the godown it belongs to — clear it when the location changes.
+    this.filterForm.get('godonLocations')!.valueChanges.subscribe(() => this.filterForm.get('subGodown')!.setValue('', { emitEvent: false }));
+    this.exportForm.get('location')!.valueChanges.subscribe(() => this.exportForm.get('subGodown')!.setValue('', { emitEvent: false }));
   }
 
   ngOnInit(): void {
@@ -331,11 +343,13 @@ export class InventoryListComponent implements OnInit {
   }
 
   /**
+   * The slab's own marked-favorite photo always wins when set. Otherwise:
    * Blocks use their own block-level photo. Slabs use the first piece's own
    * photo instead — falling back to a block-level image only if no piece has
    * one, since a standalone slab never had a block image to inherit.
    */
   rowThumb(p: Product): string {
+    if (p.favoriteImageUrl) return p.favoriteImageUrl;
     if (p.category?.toLowerCase() === 'slab') {
       const withImg = p.pieces?.find(pc => pc.imageUrl || pc.imageBase64);
       if (withImg) return withImg.imageUrl || withImg.imageBase64;
@@ -469,13 +483,14 @@ export class InventoryListComponent implements OnInit {
         firstValueFrom(this.productService.getProductsPage(this.category, 0, 5000)),
         this.catalogueLookup.ensureLoaded(),
       ]);
+      this.productQuality = this.catalogueLookup.allTradeNames().map(label => ({ label }));
       this.baseProducts = (this.statusFilter
         ? res.content.filter(p => p.status?.toLowerCase() === this.statusFilter!.toLowerCase())
         : res.content.filter(p => {
             const status = p.status?.toLowerCase();
-            // 'pendingsold' = staged for sale, awaiting admin approval on the
-            // Sold Staging page — hidden from every inventory view until
-            // resolved (approved → 'sold', rejected → back to its prior status).
+            // 'pendingsold' is a legacy status from the old sell-approval
+            // flow (now removed — a sale applies immediately) — excluded
+            // defensively in case any record is still sitting in it.
             return status !== 'process' && status !== 'sold' && status !== 'pendingsold';
           })
       ).filter(p => this.auth.canAccessLocation(p.godownLocation));
@@ -487,10 +502,12 @@ export class InventoryListComponent implements OnInit {
         this.sortField = saved.sortField;
         this.sortDirection = saved.sortDirection;
         this.pageNumber = saved.pageNumber;
+        this.quickSearch = saved.quickSearch || '';
         this.displayProducts = saved.filterActive ? this.computeFiltered(saved.filterValues) : this.baseProducts;
       } else {
         this.filterForm.reset();
         this.filterActive = false;
+        this.quickSearch = '';
         this.displayProducts = this.baseProducts;
         this.pageNumber = 0;
       }
@@ -502,12 +519,69 @@ export class InventoryListComponent implements OnInit {
     }
   }
 
+  /** Every field the quick search box matches against — not just the slab/block number. */
+  private searchableFields(p: Product): string[] {
+    return [
+      this.rowCode(p),
+      this.stoneType(p),
+      p.godownLocation,
+      p.subGodown,
+      p.status,
+      this.productSize(p),
+      this.productMetric(p),
+      p.productThickness ? `${p.productThickness} mm` : '',
+      p.productQuality,
+      p.material,
+      p.origin,
+      this.rowDate(p),
+      p.description,
+    ].filter((v): v is string => !!v);
+  }
+
+  /**
+   * Best match across every searchable field: an exact match on some field
+   * first, then "starts with", then "contains" (earlier in the field ranks
+   * slightly higher) — null means none of the fields match at all.
+   */
+  private matchScore(fields: string[], term: string): number | null {
+    let best: number | null = null;
+    for (const raw of fields) {
+      const value = raw.toLowerCase();
+      let score: number | null;
+      if (value === term) score = 0;
+      else if (value.startsWith(term)) score = 1;
+      else {
+        const idx = value.indexOf(term);
+        score = idx === -1 ? null : 2 + idx / 1000;
+      }
+      if (score !== null && (best === null || score < best)) best = score;
+    }
+    return best;
+  }
+
   private recomputePagination(): void {
-    const sorted = this.applySort(this.displayProducts);
-    this.totalElements = sorted.length;
-    this.totalPages = Math.max(1, Math.ceil(sorted.length / this.pageSize));
+    const term = this.quickSearch.trim().toLowerCase();
+    let ranked: Product[];
+
+    if (term) {
+      ranked = this.displayProducts
+        .map(p => ({ p, score: this.matchScore(this.searchableFields(p), term) }))
+        .filter((x): x is { p: Product; score: number } => x.score !== null)
+        .sort((a, b) => a.score - b.score)
+        .map(x => x.p);
+    } else {
+      ranked = this.applySort(this.displayProducts);
+    }
+
+    this.totalElements = ranked.length;
+    this.totalPages = Math.max(1, Math.ceil(ranked.length / this.pageSize));
     const start = this.pageNumber * this.pageSize;
-    this.pageItems = sorted.slice(start, start + this.pageSize);
+    this.pageItems = ranked.slice(start, start + this.pageSize);
+  }
+
+  clearQuickSearch(): void {
+    this.quickSearch = '';
+    this.onQuickSearchChange();
   }
 
   goToPage(page: number): void {
@@ -528,12 +602,25 @@ export class InventoryListComponent implements OnInit {
     this.filterPanelVisible = false;
   }
 
+  /** Sub-godowns for the Filter panel's selected location — [] hides the Sub Godown filter. */
+  get filterSubGodowns(): string[] {
+    return subGodownsFor(this.filterForm.value.godonLocations);
+  }
+
+  /** Same, for the Export panel's location. */
+  get exportSubGodowns(): string[] {
+    return subGodownsFor(this.exportForm.value.location);
+  }
+
+  readonly unassignedSubGodown = UNASSIGNED_SUB_GODOWN;
+
   private computeFiltered(values: any): Product[] {
-    const { godonLocations, productQuality, status, category, productCode, minPrice, maxPrice, minQuantity, maxQuantity } = values;
+    const { godonLocations, subGodown, productQuality, status, category, productCode, minPrice, maxPrice, minQuantity, maxQuantity } = values;
 
     return this.baseProducts.filter(p =>
       (!godonLocations || p.godownLocation?.toLowerCase().includes(godonLocations.toLowerCase())) &&
-      (!productQuality || p.productQuality?.toLowerCase().includes(productQuality.toLowerCase())) &&
+      matchesSubGodown(p, subGodown) &&
+      (!productQuality || this.catalogueLookup.matchesTradeName(p, productQuality)) &&
       (!status || p.status?.toLowerCase().includes(status.toLowerCase())) &&
       (!category || p.category === category) &&
       (!productCode || this.rowCode(p)?.toLowerCase().includes(productCode.toLowerCase())) &&
@@ -564,6 +651,33 @@ export class InventoryListComponent implements OnInit {
 
   viewProduct(product: Product): void {
     this.router.navigate(['/view-product'], { state: { product }, queryParams: { id: product.id } });
+  }
+
+  printLabel(product: Product, event: Event): void {
+    event.stopPropagation();
+    this.router.navigate(['/print-label'], { state: { product }, queryParams: { id: product.id } });
+  }
+
+  // ── Un-Sold (Sold Inventory only) — moves a slab/block straight back into
+  // inventory as Available. Available to both store manager and admin, no
+  // approval needed, same as marking something Sold no longer needs one.
+  unsoldingId: string | null = null;
+
+  async unsold(product: Product, event: Event): Promise<void> {
+    event.stopPropagation();
+    if (this.unsoldingId) return;
+    this.unsoldingId = product.id;
+    try {
+      await firstValueFrom(this.productService.updateProductStatus(product, 'Available'));
+      this.baseProducts = this.baseProducts.filter(p => p.id !== product.id);
+      this.displayProducts = this.displayProducts.filter(p => p.id !== product.id);
+      this.recomputePagination();
+      this.toast.showSuccess(`"${this.rowCode(product)}" moved back to inventory as Available.`);
+    } catch {
+      this.toast.showError('Failed to un-sell this item.');
+    } finally {
+      this.unsoldingId = null;
+    }
   }
 
   goBack(): void {
@@ -609,6 +723,7 @@ export class InventoryListComponent implements OnInit {
       if (!value || value < startMs || value > endMs) return false;
       if (this.showCategoryFilter && category && p.category !== category) return false;
       if (this.isAdmin && location && p.godownLocation !== location) return false;
+      if (this.isAdmin && location && !matchesSubGodown(p, this.exportForm.value.subGodown)) return false;
       return true;
     });
   }

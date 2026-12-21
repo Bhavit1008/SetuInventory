@@ -1,0 +1,353 @@
+:host {
+  --orange: #d35400;
+  --dark: #1b1a19;
+  --hairline: #e6d4c2;
+  --muted: #8a7b6d;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  color-adjust: exact;
+}
+
+.print-page {
+  min-height: 100vh;
+  background: #ececef;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 60px;
+}
+
+/* ── Controls (screen only) ── */
+.controls-bar {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+
+.back-btn, .print-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back-btn {
+  border: 1.5px solid #c7c7cc;
+  background: #fff;
+  color: #1c1c1e;
+}
+
+.print-btn {
+  border: none;
+  background: var(--orange);
+  color: #fff;
+}
+
+.print-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.state-msg {
+  text-align: center;
+  color: #6b6b70;
+  padding: 60px 0;
+}
+
+/* ── The label itself ── */
+.label-sheet {
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 16 / 9.4;
+  display: flex;
+  background: #fff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: #1c1c1e;
+}
+
+/* ── Left (white) panel ── */
+.label-left {
+  flex: 0 0 56%;
+  display: flex;
+  flex-direction: column;
+  padding: 3.2% 4%;
+  gap: 2%;
+}
+
+.id-block {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1.5px solid var(--hairline);
+  padding-bottom: 1.2%;
+}
+
+.id-label {
+  font-size: clamp(9px, 1.4vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.id-value {
+  font-size: clamp(14px, 2.4vw, 22px);
+  font-weight: 700;
+  color: #1c1c1e;
+  min-height: 1.3em;
+}
+
+.spec-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  flex: 1;
+  margin: 1% 0;
+}
+
+.spec-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4% 4%;
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  min-width: 0;
+}
+
+.spec-cell:nth-child(3n) {
+  border-right: none;
+}
+
+.spec-cell:nth-child(n+4) {
+  border-bottom: none;
+}
+
+.spec-icon {
+  flex: 0 0 auto;
+  width: clamp(14px, 2vw, 20px);
+  height: clamp(14px, 2vw, 20px);
+  color: var(--orange);
+}
+
+.spec-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.spec-label {
+  font-size: clamp(7.5px, 1.1vw, 10px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.spec-value {
+  font-size: clamp(10px, 1.5vw, 14px);
+  font-weight: 700;
+  color: #1c1c1e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1.5px solid var(--hairline);
+  padding-top: 1.8%;
+}
+
+.feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.feature-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: clamp(7px, 1vw, 9.5px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #3a3a3c;
+}
+
+.feature-item svg {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  color: var(--orange);
+}
+
+.tagline {
+  flex: 0 0 auto;
+  text-align: right;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: clamp(9px, 1.3vw, 12px);
+  color: var(--orange);
+  line-height: 1.3;
+}
+
+/* ── Right (dark) panel ── */
+.label-right {
+  position: relative;
+  flex: 0 0 44%;
+  background: var(--dark) !important;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 5% 6%;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  color-adjust: exact;
+}
+
+.since-badge {
+  position: absolute;
+  top: 4%;
+  left: 7%;
+  font-size: clamp(7px, 1vw, 9px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d9d2c8;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10%;
+}
+
+.brand-s {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(18px, 2.6vw, 26px);
+  height: clamp(18px, 2.6vw, 26px);
+  border: 1.5px solid var(--orange);
+  border-radius: 4px;
+  color: var(--orange);
+  font-family: Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(11px, 1.6vw, 15px);
+}
+
+.brand-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: clamp(13px, 1.9vw, 18px);
+  color: #fff;
+}
+
+.locations {
+  margin-top: 3%;
+  font-size: clamp(7px, 1vw, 9.5px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d9d2c8;
+}
+
+.collection-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: clamp(17px, 3.2vw, 30px);
+  letter-spacing: 0.03em;
+  color: #fff;
+  margin-top: 7%;
+}
+
+.collection-suffix {
+  font-size: 0.55em;
+  letter-spacing: 0.15em;
+}
+
+.collection-sub {
+  font-size: clamp(8px, 1.2vw, 11px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--orange) !important;
+  margin-top: 2%;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.right-divider {
+  width: 55%;
+  height: 1px;
+  background: var(--orange) !important;
+  margin: 6% 0 4%;
+  opacity: 0.7;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.website-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.website {
+  font-size: clamp(8px, 1.1vw, 10.5px);
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+.qr-code {
+  width: clamp(28px, 4.2vw, 42px);
+  height: clamp(28px, 4.2vw, 42px);
+  background: #fff;
+  border-radius: 3px;
+  padding: 2px;
+}
+
+/* ── Print ── */
+@media print {
+  @page {
+    size: landscape;
+    margin: 0.3in;
+  }
+
+  .controls-bar,
+  .state-msg {
+    display: none !important;
+  }
+
+  .print-page {
+    min-height: 0;
+    background: #fff;
+    padding: 0;
+  }
+
+  .label-sheet {
+    max-width: none;
+    width: 100%;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}

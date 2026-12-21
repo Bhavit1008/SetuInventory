@@ -154,20 +154,16 @@
     </div>
   </div>
 
-  <!-- Actions -->
+  <!-- Actions — applies immediately for admin and store manager alike -->
   <div class="ssd-actions" *ngIf="!reviewMode">
     <button type="button" class="btn-cancel" (click)="goBack()" [disabled]="isSubmitting">Cancel</button>
-    <button *ngIf="isAdmin" type="button" class="btn-save" (click)="confirmSold()" [disabled]="isSubmitting">
+    <button type="button" class="btn-save" (click)="confirmSold()" [disabled]="isSubmitting">
       {{ isSubmitting ? 'Saving...' : 'Confirm Sold' }}
-    </button>
-    <button *ngIf="!isAdmin" type="button" class="btn-save" (click)="submitSellRequest()" [disabled]="isSubmitting">
-      {{ isSubmitting ? 'Submitting...' : 'Submit Request' }}
     </button>
   </div>
 
-  <!-- Review mode: approve/reject happen from the Sold Staging list itself, not here -->
   <div class="ssd-actions" *ngIf="reviewMode">
-    <button type="button" class="btn-cancel" (click)="goBack()">Back to Sold Staging</button>
+    <button type="button" class="btn-cancel" (click)="goBack()">Back</button>
   </div>
 
 </div>

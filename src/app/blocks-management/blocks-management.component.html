@@ -44,6 +44,38 @@
         </div>
       </div>
 
+      <!-- Sub Godown — only for a godown split into sub-godowns (Kishangarh) -->
+      <div class="field-row" *ngIf="subGodownOptions.length" [class.row-invalid]="submitted && blockFormGroup.get('subGodown')?.invalid">
+        <span class="field-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/>
+          </svg>
+        </span>
+        <label class="field-label">Sub godown</label>
+        <div class="custom-dd" (click)="toggleDropdown('subGodown', $event)">
+          <span class="dd-trigger">
+            <span class="dd-selected" [class.dd-placeholder]="!blockFormGroup.get('subGodown')?.value">
+              {{ blockFormGroup.get('subGodown')?.value || 'Select' }}
+            </span>
+            <span class="dd-chevron" [class.dd-chevron-open]="openDropdown === 'subGodown'">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+            </span>
+          </span>
+          <div class="dd-panel" *ngIf="openDropdown === 'subGodown'" (click)="$event.stopPropagation()">
+            <div class="dd-option"
+                 *ngFor="let s of subGodownOptions"
+                 [class.dd-option-selected]="blockFormGroup.get('subGodown')?.value === s"
+                 (click)="selectOption('subGodown', s); $event.stopPropagation()">
+              <span>{{ s }}</span>
+              <svg *ngIf="blockFormGroup.get('subGodown')?.value === s"
+                   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="dd-check">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Select Stone (from catalogue) -->
       <div class="field-row" [class.row-invalid]="submitted && blockFormGroup.get('productQuality')?.invalid">
         <span class="field-icon">
@@ -328,7 +360,7 @@
       <!-- Photo strip -->
       <div class="photo-strip" *ngIf="previewImgs.length > 0">
         <div class="photo-thumb-wrap" *ngFor="let img of previewImgs; let i = index">
-          <img [src]="img" class="photo-thumb-img" [alt]="'Photo ' + (i + 1)">
+          <img [src]="img | cdnImg:'small'" class="photo-thumb-img" [alt]="'Photo ' + (i + 1)">
           <button type="button" class="remove-thumb-btn" (click)="removeImage(i)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                  stroke-linecap="round" width="10" height="10">

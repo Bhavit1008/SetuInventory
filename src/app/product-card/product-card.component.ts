@@ -6,11 +6,12 @@ import { CommonModule } from '@angular/common';
 import { Product } from '../model/product';
 import { Router } from '@angular/router';
 import { CatalogueLookupService } from '../services/catalogue-lookup.service';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
 
 @Component({
   selector: 'app-product-card',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CdnImgPipe],
   templateUrl: './product-card.component.html',
   styleUrl: './product-card.component.css',
 })
@@ -32,6 +33,7 @@ export class ProductCardComponent {
    * one, since a standalone slab never had a block image to inherit.
    */
   get thumb(): string {
+    if (this.product.favoriteImageUrl) return this.product.favoriteImageUrl;
     if (this.product.category?.toLowerCase() === 'slab') {
       const withImg = this.product.pieces?.find(pc => pc.imageUrl || pc.imageBase64);
       if (withImg) return withImg.imageUrl || withImg.imageBase64;

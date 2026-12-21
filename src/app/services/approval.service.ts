@@ -95,4 +95,18 @@ export class ApprovalService {
       this.http.get<ApprovalRequest[]>(`${BASE}/filter?${query.toString()}`)
     );
   }
+
+  /**
+   * Fire-and-inform push notification to every admin device — no approval
+   * record, no pending queue. Used for things an admin should know about
+   * (e.g. a store manager marking a slab/block Sold) but doesn't need to
+   * approve, unlike "delete" requests which still go through submit().
+   */
+  async notifyAdmins(title: string, body: string, url = '/sold-inventory'): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post(`${BASE}/notify-admins`, { title, body, url }));
+    } catch {
+      // Non-critical — the status change itself already succeeded.
+    }
+  }
 }

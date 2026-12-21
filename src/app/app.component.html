@@ -7,6 +7,9 @@
 
 <div class="app-shell" [class.theme-dark]="layout.darkMode">
 
+  <!-- App-wide loading line: runs while any page is loading data or changing route -->
+  <div class="top-progress" *ngIf="progressState !== 'hidden'" [class.done]="progressState === 'done'" aria-hidden="true"><span></span></div>
+
   <!-- Mobile nav backdrop -->
   <div class="nav-backdrop" *ngIf="layout.navOpen && layout.isMobile && !isLoginPage" (click)="layout.closeNav()"></div>
 
@@ -80,9 +83,15 @@
           <svg class="nav-chevron" [class.chevron-open]="warehousesSubmenuOpen" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 8 10 12 14 8"/></svg>
         </a>
         <div class="nav-submenu" [class.nav-submenu-open]="warehousesSubmenuOpen">
-          <a class="nav-subitem" routerLink="/warehouse/kishangarh" routerLinkActive="active" (click)="layout.closeNav()">Kishangarh</a>
-          <a class="nav-subitem" routerLink="/warehouse/banswara" routerLinkActive="active" (click)="layout.closeNav()">Banswara</a>
-          <a class="nav-subitem" routerLink="/warehouse/moradabad" routerLinkActive="active" (click)="layout.closeNav()">Moradabad</a>
+          <ng-container *ngFor="let w of warehouseMenu">
+            <a class="nav-subitem" [routerLink]="['/warehouse', w.slug]" routerLinkActive="active"
+               [routerLinkActiveOptions]="{ exact: true }" (click)="layout.closeNav()">{{ w.label }}</a>
+            <!-- Sub-godowns (e.g. Kishangarh: Showroom / Main Godown / Small Godown) -->
+            <div class="nav-subsubmenu" *ngIf="w.subs.length">
+              <a class="nav-subitem nav-subsubitem" *ngFor="let s of w.subs"
+                 [routerLink]="['/warehouse', w.slug, s.slug]" routerLinkActive="active" (click)="layout.closeNav()">{{ s.label }}</a>
+            </div>
+          </ng-container>
         </div>
       </div>
 
@@ -136,18 +145,6 @@
         </svg>
         Approvals
         <span class="approval-badge" *ngIf="pendingApprovalCount > 0">{{ pendingApprovalCount }}</span>
-      </a>
-
-      <!-- Sold Staging — slabs/blocks staged for sale. Admins see everyone's and can approve/reject; a store manager sees only their own, read-only. -->
-      <a class="nav-item nav-item-approvals" href="javascript:void(0)"
-         routerLinkActive="active" [routerLinkActiveOptions]="{exact:true}"
-         (click)="openSoldStaging()">
-        <svg class="nav-icon" viewBox="0 0 20 20" fill="none">
-          <path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.5"/>
-          <rect x="3.5" y="7" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
-        </svg>
-        Sold Staging
-        <span class="approval-badge" *ngIf="pendingSoldStagingCount > 0">{{ pendingSoldStagingCount }}</span>
       </a>
 
       <!-- Employee Management — admin only -->

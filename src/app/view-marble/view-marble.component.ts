@@ -5,13 +5,14 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../services/toast.service';
 import { LayoutService } from '../services/layout.service';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
 
 const BASE = 'https://setu-crm.onrender.com/catalogue';
 
 @Component({
   selector: 'app-view-marble',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CdnImgPipe],
   templateUrl: './view-marble.component.html',
   styleUrl: './view-marble.component.css',
 })

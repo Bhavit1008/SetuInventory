@@ -598,6 +598,124 @@
   margin-top: 0;
 }
 
+/* ============ Total Sqft by Marble (ranked bars) ============ */
+.grid-row.two-col { grid-template-columns: 1.4fr 1fr; }
+/* Explicit full-width track: without it the panel shrank to its content width, squashing the bars. */
+.grid-row.one-col { grid-template-columns: minmax(0, 1fr); }
+
+.sqft-panel {
+  position: relative;
+  /* Brand orange stepped to pass 3:1 against the card in each theme (validated). */
+  --sqft-bar: #F25F2E;
+}
+:host-context(.theme-dark) .sqft-panel { --sqft-bar: #F06A38; }
+
+.sqft-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.sqft-head h3 { margin: 0 0 4px; }
+.sqft-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.sqft-sub strong { color: var(--text-primary); }
+
+.sqft-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sqft-filter { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.sqft-filter select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+.sqft-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.sqft-toggle button {
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sqft-toggle button.active { background: var(--bg-page); color: var(--text-primary); }
+
+.sqft-bars { list-style: none; margin: 0; padding: 0; }
+.sqft-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 170px) 1fr;
+  align-items: center;
+  gap: 12px;
+  /* Hit target is the whole row, taller than the bar itself. */
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  outline: none;
+}
+.sqft-row:hover, .sqft-row:focus-visible { background: var(--bg-page); }
+.sqft-row:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+
+.sqft-name {
+  font-size: 12.5px;
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sqft-row.zero .sqft-name, .sqft-row.other .sqft-name { color: var(--text-secondary); }
+.sqft-row.other .sqft-name { font-style: italic; }
+
+.sqft-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  /* Leaves room for the "437,048 · 1,234 slabs" label after even the longest bar. */
+  padding-right: 140px;
+  position: relative;
+}
+.sqft-bar {
+  display: block;
+  height: 16px;
+  background: var(--sqft-bar);
+  /* Square at the baseline, rounded at the data end. */
+  border-radius: 0 4px 4px 0;
+  flex: 0 0 auto;
+}
+.sqft-value {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.sqft-row:not(.zero) .sqft-value { color: var(--text-primary); }
+/* Slab count rides beside the sqft, quieter, so sqft still reads as the bar's value. */
+.sqft-slabs { color: var(--text-secondary); }
+
+.sqft-tip {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  min-width: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+.sqft-tip-value { font-size: 15px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.sqft-tip-name { margin-top: 2px; font-size: 12.5px; color: var(--text-primary); }
+.sqft-tip-meta { margin-top: 2px; font-size: 11.5px; color: var(--text-secondary); }
+
 /* ============ Responsive ============ */
 @media (max-width: 1100px) {
   .grid-row.three-col { grid-template-columns: 1fr 1fr; }
@@ -610,7 +728,9 @@
   .main-area { padding: 16px; }
   .stat-row { grid-template-columns: repeat(2, 1fr); }
   .grid-row.three-col,
+  .grid-row.two-col,
   .grid-row.four-col { grid-template-columns: 1fr; }
+  .sqft-row { grid-template-columns: minmax(90px, 120px) 1fr; }
 }
 
 @media (max-width: 540px) {
@@ -619,4 +739,194 @@
   .topbar-titles h1 { font-size: 20px; }
   .inventory-header { flex-direction: column; align-items: stretch; }
   .inventory-actions { justify-content: space-between; }
+}
+
+/* Panel title with a control on the right (Slab Status Overview location filter) */
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.panel-head h3 { margin: 0; }
+
+/* Block / Slab stat icons — same line icons as the sidebar's Block and Slab Inventory */
+.stat-svg { width: 24px; height: 24px; display: block; color: #E35205; }
+:host-context(.theme-dark) .stat-svg { color: #F06A38; }
+
+/* Topbar line icons — same stroke style as the stat-card icons */
+.top-svg { width: 18px; height: 18px; display: block; }
+.theme-toggle, .icon-btn { display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+.theme-toggle:hover, .icon-btn:hover { color: #E35205; }
+.welcome-svg { width: 15px; height: 15px; vertical-align: -2px; margin-left: 4px; color: #E35205; }
+:host-context(.theme-dark) .welcome-svg, :host-context(.theme-dark) .theme-toggle:hover, :host-context(.theme-dark) .icon-btn:hover { color: #F06A38; }
+
+/* ── Motion ─────────────────────────────────────────────────────────── */
+.dash-loader { min-height: 60vh; }
+
+/* Stat cards rise in one after another (delay set per card in the template). */
+.stat-card { animation: dash-rise .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.stat-card:not(.static):hover { transform: translateY(-3px); }
+.stat-card:not(.static):hover .stat-svg { transform: scale(1.12) rotate(-4deg); }
+.stat-svg { transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+
+/* Panels follow, row by row. */
+.grid-row { animation: dash-rise .55s cubic-bezier(.2, .8, .2, 1) backwards; }
+.grid-row.one-col  { animation-delay: .25s; }
+.grid-row.two-col  { animation-delay: .35s; }
+.grid-row.four-col { animation-delay: .45s; }
+.panel { transition: box-shadow .25s ease, transform .25s ease, border-color .25s ease; }
+.panel:hover { box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); }
+
+/* Bars grow out from the axis; later location changes slide to the new length. */
+.sqft-bar {
+  transform-origin: left center;
+  animation: dash-bar-grow .8s cubic-bezier(.2, .8, .2, 1) both;
+  transition: width .6s cubic-bezier(.2, .8, .2, 1);
+}
+.sqft-row:hover .sqft-bar, .sqft-row:focus .sqft-bar { filter: brightness(1.08) saturate(1.1); }
+
+/* Donuts spin into place. */
+.donut { animation: dash-donut-in .9s cubic-bezier(.2, .8, .2, 1) .4s both; }
+
+/* Alerts / list rows slide a touch on hover. */
+.mini-list li { transition: transform .2s ease, background-color .2s ease; }
+.alerts-list li:hover { transform: translateX(3px); }
+
+/* Topbar buttons press in. */
+.icon-btn, .theme-toggle { transition: color .2s ease, border-color .2s ease, transform .15s ease; }
+.icon-btn:active, .theme-toggle:active { transform: scale(.92); }
+.theme-toggle .top-svg { animation: dash-swap .35s cubic-bezier(.2, .8, .2, 1); }
+.badge { animation: dash-pop .4s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+@keyframes dash-rise     { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes dash-bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes dash-donut-in { from { opacity: 0; transform: rotate(-120deg) scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes dash-swap     { from { opacity: 0; transform: rotate(-90deg) scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes dash-pop      { from { transform: scale(0); } to { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card, .grid-row, .sqft-bar, .donut, .badge, .theme-toggle .top-svg { animation: none; }
+  .sqft-bar, .panel, .stat-svg, .mini-list li { transition: none; }
+  .stat-card:not(.static):hover, .alerts-list li:hover { transform: none; }
+  .stat-card:not(.static):hover .stat-svg { transform: none; }
+}
+
+/* ── Ice glass with orange ───────────────────────────────────────────
+   A soft orange glow sits behind the dashboard; cards, panels and the
+   topbar buttons are frosted glass over it, edged with an orange tint. */
+:host { display: block; }
+
+.main-area {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-edge: rgba(227, 82, 5, 0.16);
+  --glass-shadow: 0 8px 32px rgba(227, 82, 5, 0.10), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background:
+    radial-gradient(42rem 30rem at 92% -6%, rgba(255, 138, 76, 0.30), transparent 65%),
+    radial-gradient(36rem 28rem at -8% 38%, rgba(255, 176, 120, 0.26), transparent 65%),
+    radial-gradient(40rem 30rem at 70% 105%, rgba(227, 82, 5, 0.14), transparent 65%),
+    linear-gradient(160deg, #FFF8F3 0%, #FDF3EC 45%, #FFF6F0 100%);
+}
+:host-context(.theme-dark) .main-area {
+  --glass-bg: rgba(30, 33, 40, 0.55);
+  --glass-bg-strong: rgba(30, 33, 40, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-edge: rgba(240, 106, 56, 0.22);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.40), 0 0 0 1px rgba(240, 106, 56, 0.05);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background:
+    radial-gradient(42rem 30rem at 92% -6%, rgba(240, 106, 56, 0.22), transparent 65%),
+    radial-gradient(36rem 28rem at -8% 38%, rgba(255, 138, 76, 0.12), transparent 65%),
+    radial-gradient(40rem 30rem at 70% 105%, rgba(227, 82, 5, 0.14), transparent 65%),
+    linear-gradient(160deg, #15171C 0%, #1A1C22 50%, #16181D 100%);
+}
+
+/* Slow drifting glow behind the glass. */
+.main-area::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 34rem; height: 34rem;
+  top: 18%; left: 38%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 122, 60, 0.18), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+  animation: glass-drift 18s ease-in-out infinite alternate;
+}
+@keyframes glass-drift {
+  0%   { transform: translate(-12%, -6%) scale(1); }
+  100% { transform: translate(14%, 10%) scale(1.15); }
+}
+
+.stat-card,
+.panel,
+.icon-btn,
+.theme-toggle,
+.avatar {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shine), var(--glass-shadow);
+}
+.stat-card { border-top-color: var(--glass-border); border-bottom-color: var(--glass-edge); }
+
+/* Orange edge light on hover. */
+.stat-card:not(.static):hover,
+.panel:hover {
+  background: var(--glass-bg-strong);
+  border-color: rgba(227, 82, 5, 0.35);
+  box-shadow: var(--glass-shine), 0 12px 36px rgba(227, 82, 5, 0.18), 0 0 0 3px rgba(227, 82, 5, 0.06);
+}
+
+/* Icon sits in a little orange glass tile. */
+.stat-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; flex-shrink: 0;
+  border-radius: 12px;
+  background: linear-gradient(140deg, rgba(255, 138, 76, 0.22), rgba(227, 82, 5, 0.10));
+  border: 1px solid rgba(227, 82, 5, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+:host-context(.theme-dark) .stat-icon { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+
+/* Glass inside the glass: donut centres, selects, toggles, tooltip. */
+.donut-hole {
+  /* Solid (not see-through), so the ring colours don't bleed into the centre. */
+  background: color-mix(in srgb, var(--bg-card) 96%, #E35205);
+  box-shadow: inset 0 2px 8px rgba(227, 82, 5, 0.08);
+}
+.donut { box-shadow: 0 6px 22px rgba(227, 82, 5, 0.14); }
+.sqft-filter select,
+.sqft-toggle {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-color: rgba(227, 82, 5, 0.22);
+}
+.sqft-tip {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(227, 82, 5, 0.25);
+}
+
+/* Bars get a glassy sheen. */
+.sqft-bar {
+  background: linear-gradient(90deg, rgba(242, 95, 46, 0.80), var(--sqft-bar));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(242, 95, 46, 0.22);
+}
+
+/* Table rows: faint orange wash on hover. */
+.data-table tbody tr { transition: background-color .2s ease; }
+.data-table tbody tr:hover { background: rgba(227, 82, 5, 0.06); }
+
+/* Browsers without backdrop-filter: fall back to solid cards. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .stat-card, .panel, .icon-btn, .theme-toggle, .avatar, .sqft-tip { background: var(--bg-card); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .main-area::before { animation: none; }
 }

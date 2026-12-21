@@ -6,6 +6,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ToastService } from '../services/toast.service';
 import { LayoutService } from '../services/layout.service';
 import { ProductService } from '../services/product.service';
+import { CatalogueLookupService } from '../services/catalogue-lookup.service';
+import { CdnImgPipe } from '../pipes/cdn-img.pipe';
 import { Subscription, combineLatest, firstValueFrom } from 'rxjs';
 import { debounceTime, distinctUntilChanged, startWith } from 'rxjs/operators';
 import {
@@ -39,7 +41,7 @@ const MEDIA_FIELDS = [
 @Component({
   selector: 'app-add-catalogue',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, CdnImgPipe],
   templateUrl: './add-catalogue.component.html',
   styleUrl: './add-catalogue.component.css',
 })
@@ -226,6 +228,7 @@ export class AddCatalogueComponent implements OnInit, OnDestroy {
     private toast: ToastService,
     public  layout: LayoutService,
     private productService: ProductService,
+    private catalogueLookup: CatalogueLookupService,
   ) {}
 
   get f() { return this.form.controls; }
@@ -364,6 +367,8 @@ export class AddCatalogueComponent implements OnInit, OnDestroy {
       await firstValueFrom(this.http.delete(`${BASE}/${id}`, { responseType: 'text' }));
       this.items = this.items.filter(i => i.id !== id);
       this.toast.showSuccess('Item deleted.');
+      // Drop it from every inventory trade-name filter without a page reload.
+      this.catalogueLookup.refresh();
     } catch {
       this.toast.showError('Failed to delete item.');
     }
@@ -427,6 +432,16 @@ export class AddCatalogueComponent implements OnInit, OnDestroy {
     try {
       await this.uploadPendingMedia();
 
+      // Both feed directly into the generated slab/item code (see
+      // updateSlabNumber in Add Slab and generatedItemCode above) — normalized
+      // to uppercase here so the stored record itself is never lowercase,
+      // not just its display.
+      this.form.patchValue({
+        alternateTradeNameAbbreviation: (this.form.value.alternateTradeNameAbbreviation || '').toString().trim().toUpperCase(),
+        color: (this.form.value.color || '').toString().trim().toUpperCase(),
+      }, { emitEvent: false });
+      this.updateItemCode();
+
       const payload = {
         ...this.form.value,
         finishCompatibility: this.finishCompatibility,
@@ -446,6 +461,8 @@ export class AddCatalogueComponent implements OnInit, OnDestroy {
       }
       // Refresh so the just-saved abbreviation is immediately reflected if the user adds another marble in the same session.
       this.loadAbbreviationIndex();
+      // And so its trade name shows up in every inventory filter straight away, without a page reload.
+      this.catalogueLookup.refresh();
     } catch (err: any) {
       // The backend rejects a Trade Name Abbreviation already used by another marble with 409 + a plain-text message.
       const duplicateMsg = err?.status === 409 && typeof err.error === 'string' ? err.error : null;

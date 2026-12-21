@@ -5,11 +5,12 @@ import { Architect } from '../../model/architect';
 import { ArchitectFollowUp } from '../../model/architect-followup';
 import { ArchitectService } from '../../services/architect.service';
 import { LayoutService } from '../../services/layout.service';
+import { CdnImgPipe } from '../../pipes/cdn-img.pipe';
 
 @Component({
   selector: 'app-architect-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CdnImgPipe],
   templateUrl: './architect-dashboard.component.html',
   styleUrl: './architect-dashboard.component.css'
 })

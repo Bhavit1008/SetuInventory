@@ -34,6 +34,10 @@
         <input type="text" [(ngModel)]="catalogueName" placeholder="e.g. Whisper White Options">
       </div>
       <div class="filter-field">
+        <label>Slab Number</label>
+        <input type="text" [(ngModel)]="filters.slabNumber" placeholder="Search across all slabs" (keyup.enter)="applyFilters()">
+      </div>
+      <div class="filter-field">
         <label>Material</label>
         <select [(ngModel)]="filters.material">
           <option value="">All</option>
@@ -49,18 +53,18 @@
       </div>
       <div class="filter-field">
         <label>Location</label>
-        <select [(ngModel)]="filters.location">
+        <select [(ngModel)]="filters.location" (ngModelChange)="onLocationFilterChange()">
           <option value="">All</option>
           <option *ngFor="let g of locationOptions" [value]="g.label">{{ g.label }}</option>
         </select>
       </div>
-      <div class="filter-field filter-range">
-        <label>Price Range (₹/sqft)</label>
-        <div class="range-inputs">
-          <input type="number" [(ngModel)]="filters.minPrice" placeholder="Min">
-          <span>&ndash;</span>
-          <input type="number" [(ngModel)]="filters.maxPrice" placeholder="Max">
-        </div>
+      <div class="filter-field" *ngIf="filterSubGodowns.length">
+        <label>Sub Godown</label>
+        <select [(ngModel)]="filters.subGodown">
+          <option value="">All</option>
+          <option *ngFor="let s of filterSubGodowns" [value]="s">{{ s }}</option>
+          <option [value]="unassignedSubGodown">Not assigned</option>
+        </select>
       </div>
       <div class="filter-field">
         <label>Thickness</label>
@@ -69,22 +73,8 @@
           <option *ngFor="let t of thicknessOptions" [value]="t">{{ t }} mm</option>
         </select>
       </div>
-      <div class="filter-field">
-        <label>Quality</label>
-        <select [(ngModel)]="filters.quality">
-          <option value="">All</option>
-          <option *ngFor="let q of qualityOptions" [value]="q">{{ q }}</option>
-        </select>
-      </div>
-      <div class="filter-field">
-        <label>Availability</label>
-        <select [(ngModel)]="filters.availability">
-          <option value="Available Only">Available Only</option>
-          <option value="All">All</option>
-        </select>
-      </div>
       <div class="filter-actions">
-        <button type="button" class="btn-apply" (click)="applyFilters()">Apply Filters</button>
+        <button type="button" class="btn-apply" [disabled]="isSearching" (click)="applyFilters()">{{ isSearching ? 'Searching…' : 'Apply Filters' }}</button>
         <button type="button" class="btn-reset" (click)="resetFilters()">Reset</button>
       </div>
     </div>
@@ -95,7 +85,7 @@
       <!-- Slab table column -->
       <div class="cg-table-col">
         <div class="cg-list-header">
-          <h2>Slab Inventory <span>({{ totalElements }} Slabs total &middot; showing page {{ pageNumber + 1 }})</span></h2>
+          <h2>Slab Inventory <span *ngIf="!isSearchMode">({{ totalElements }} Slabs total &middot; showing page {{ pageNumber + 1 }} of {{ totalPages }})</span><span *ngIf="isSearchMode">({{ totalElements }} matching Slab{{ totalElements === 1 ? '' : 's' }} &middot; showing page {{ pageNumber + 1 }} of {{ totalPages }})</span></h2>
           <div class="cg-selection-summary" *ngIf="selectedCount > 0">
             <span>Selected Slabs: <strong>{{ selectedCount }}</strong></span>
             <span>Total Sqft: <strong>{{ totalSqftSelected | number:'1.2-2' }}</strong></span>
@@ -108,42 +98,63 @@
             <thead>
               <tr>
                 <th class="th-select"><input type="checkbox" [checked]="allPageSelected" (change)="toggleSelectAllOnPage()"></th>
-                <th>Slab Number</th>
-                <th>Stone Type</th>
-                <th>Location</th>
-                <th>Size (in)</th>
-                <th>Sqft</th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('slabImage')" (change)="toggleInfoByKey('slabImage')"> Image</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('stoneName')" (change)="toggleInfoByKey('stoneName')"> Stone Type</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('slabNumber')" (change)="toggleInfoByKey('slabNumber')"> Slab Number</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('materialType')" (change)="toggleInfoByKey('materialType')"> Material Type</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('collection')" (change)="toggleInfoByKey('collection')"> Collection</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('lotQuality')" (change)="toggleInfoByKey('lotQuality')"> Lot Quality</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('thickness')" (change)="toggleInfoByKey('thickness')"> Thickness</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('location')" (change)="toggleInfoByKey('location')"> Location</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('size')" (change)="toggleInfoByKey('size')"> Size (in)</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('totalSqft')" (change)="toggleInfoByKey('totalSqft')"> Total Sqft</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('slabCount')" (change)="toggleInfoByKey('slabCount')"> No. of Slabs</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('blockNumber')" (change)="toggleInfoByKey('blockNumber')"> Block Number</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('finish')" (change)="toggleInfoByKey('finish')"> Finish</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('remarks')" (change)="toggleInfoByKey('remarks')"> Remarks</label></th>
                 <th>Current Rate (₹/sqft)</th>
-                <th>Your Rate (₹/sqft)</th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('rate')" (change)="toggleInfoByKey('rate')"> Your Rate (₹/sqft)</label></th>
+                <th class="th-check"><label><input type="checkbox" [checked]="isInfoOn('note')" (change)="toggleInfoByKey('note')"> Note</label></th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let sel of pageItems" [class.row-selected]="sel.checked">
                 <td class="td-select"><input type="checkbox" [checked]="sel.checked" (change)="toggleSlab(sel)"></td>
-                <td class="td-code">
-                  <div class="row-thumb-wrap">
-                    <img *ngIf="rowThumb(sel.product) as thumb" [src]="thumb" class="row-thumb" alt="">
-                    <div *ngIf="!rowThumb(sel.product)" class="row-thumb-placeholder"></div>
-                    <button type="button" class="row-code-btn" (click)="openDetails(sel)" [disabled]="!sel.hasPieces" [title]="sel.hasPieces ? 'Choose which pieces to include' : ''">
-                      {{ slabCode(sel.product) }}
-                      <span class="pieces-badge" *ngIf="sel.hasPieces">{{ sel.product.pieces.length }} pcs</span>
-                    </button>
-                  </div>
+                <td class="td-image">
+                  <img *ngIf="tableThumb(sel.product) as thumb" [src]="thumb" class="row-thumb" alt="" loading="lazy" decoding="async">
+                  <div *ngIf="!rowThumb(sel.product)" class="row-thumb-placeholder"></div>
                 </td>
                 <td>{{ stoneType(sel.product) }}</td>
+                <td class="td-code">
+                  <button type="button" class="row-code-btn" (click)="openDetails(sel)" [disabled]="!sel.hasPieces" [title]="sel.hasPieces ? 'Choose which pieces to include' : ''">
+                    {{ slabCode(sel.product) }}
+                    <span class="pieces-badge" *ngIf="sel.hasPieces">{{ sel.product.pieces.length }} pcs</span>
+                  </button>
+                </td>
+                <td>{{ materialTypeFor(sel.product) }}</td>
+                <td>{{ collectionFor(sel.product) }}</td>
+                <td>{{ sel.product.productQuality || '—' }}</td>
+                <td class="td-mono">{{ sel.product.productThickness ? (sel.product.productThickness + ' mm') : '—' }}</td>
                 <td>
                   <span class="row-loc" *ngIf="sel.product.godownLocation; else noLoc">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    {{ sel.product.godownLocation }}
+                    {{ sel.product.godownLocation }}<span class="row-sub" *ngIf="sel.product.subGodown">&nbsp;&middot; {{ sel.product.subGodown }}</span>
                   </span>
                   <ng-template #noLoc>&mdash;</ng-template>
                 </td>
                 <td class="td-mono">{{ sel.product.productLength || '—' }} x {{ sel.product.productWidth || '—' }}</td>
                 <td class="td-mono">{{ pieceSummary(sel).sqft | number:'1.2-2' }}</td>
+                <td class="td-mono">{{ pieceSummary(sel).qty }}</td>
+                <td>{{ sel.product.productCode || '—' }}</td>
+                <td>{{ sel.product.productFinished || '—' }}</td>
+                <td class="td-remarks">{{ sel.product.description || '—' }}</td>
                 <td class="td-mono">{{ currentRate(sel.product) ? ('₹' + (currentRate(sel.product) | number:'1.0-2')) : '-' }}</td>
                 <td>
                   <input type="number" class="rate-input" [(ngModel)]="sel.yourRate" placeholder="Enter rate">
+                </td>
+                <td>
+                  <input type="text" class="note-input" [(ngModel)]="sel.note" maxlength="80" placeholder="Add note" title="Printed with this slab in the PDF">
                 </td>
                 <td><span class="status-pill" [ngClass]="'status-' + (sel.product.status || '').toLowerCase()">{{ sel.product.status || '—' }}</span></td>
               </tr>
@@ -151,6 +162,7 @@
           </table>
           <div class="no-results" *ngIf="!pageItems.length">No slabs on this page match these filters.</div>
         </div>
+        <p class="th-check-hint">Tick/untick a column's checkbox to include or leave it out of the generated PDF.</p>
 
         <div class="pagination-bar" *ngIf="totalPages > 1">
           <button type="button" (click)="prevPage()" [disabled]="pageNumber === 0">&larr; Prev</button>
@@ -158,79 +170,28 @@
           <button type="button" (click)="nextPage()" [disabled]="pageNumber >= totalPages - 1">Next &rarr;</button>
         </div>
 
-        <!-- Bottom summary + bulk rate + actions -->
+        <!-- Bottom summary + note + actions -->
         <div class="cg-bottom-bar">
-          <div class="bottom-stats">
-            <div class="bottom-stat"><span class="stat-label">Selected Slabs</span><span class="stat-value">{{ selectedCount }}</span></div>
-            <div class="bottom-stat"><span class="stat-label">Total Sqft</span><span class="stat-value">{{ totalSqftSelected | number:'1.2-2' }}</span></div>
-            <div class="bottom-stat"><span class="stat-label">Avg. Rate</span><span class="stat-value">₹{{ avgRateSelected | number:'1.2-2' }}/sqft</span></div>
-          </div>
-
-          <div class="bulk-rate-panel">
-            <div class="bulk-rate-text">
-              <span class="bulk-rate-label">Bulk Rate Update</span>
-              <span class="bulk-rate-sub">Set Rate for Selected Slabs</span>
+          <div class="cg-bottom-top">
+            <div class="bottom-stats">
+              <div class="bottom-stat"><span class="stat-label">Selected Slabs</span><span class="stat-value">{{ selectedCount }}</span></div>
+              <div class="bottom-stat"><span class="stat-label">Total Sqft</span><span class="stat-value">{{ totalSqftSelected | number:'1.2-2' }}</span></div>
             </div>
-            <div class="bulk-rate-controls">
-              <span>₹</span>
-              <input type="number" [(ngModel)]="bulkRate" placeholder="0">
-              <button type="button" (click)="applyBulkRate()">Apply</button>
+
+            <div class="bottom-actions">
+              <button type="button" class="btn-secondary" [disabled]="isGenerating" (click)="previewPdf()">Preview</button>
+              <button type="button" class="btn-secondary" [disabled]="isSavingDraft" (click)="saveDraft()">{{ isSavingDraft ? 'Saving...' : 'Save Draft' }}</button>
+              <button type="button" class="btn-primary" [disabled]="isGenerating" (click)="generateAndDownload()">{{ isGenerating ? 'Generating...' : 'Generate PDF Catalogue' }}</button>
             </div>
           </div>
 
-          <div class="bottom-actions">
-            <button type="button" class="btn-secondary" [disabled]="isGenerating" (click)="previewPdf()">Preview</button>
-            <button type="button" class="btn-secondary" [disabled]="isSavingDraft" (click)="saveDraft()">{{ isSavingDraft ? 'Saving...' : 'Save Draft' }}</button>
-            <button type="button" class="btn-primary" [disabled]="isGenerating" (click)="generateAndDownload()">{{ isGenerating ? 'Generating...' : 'Generate PDF Catalogue' }}</button>
+          <div class="catalogue-note-field">
+            <label>Note / Description</label>
+            <textarea rows="2" [(ngModel)]="catalogueNote" (ngModelChange)="schedulePreviewRefresh()" placeholder="Add a note or description to print on the catalogue"></textarea>
           </div>
         </div>
       </div>
 
-      <!-- Catalogue Settings column -->
-      <aside class="cg-settings-col">
-        <h3>Catalogue Settings</h3>
-
-        <div class="settings-block">
-          <h4>Layout / Format</h4>
-          <div class="layout-grid">
-            <button type="button" class="layout-card" [class.active]="layoutFormat === 'premium'" (click)="setLayout('premium')">
-              <strong>Premium</strong><span>1 Slab / Page</span>
-            </button>
-            <button type="button" class="layout-card" [class.active]="layoutFormat === 'standard'" (click)="setLayout('standard')">
-              <strong>Standard</strong><span>2 Slabs / Page</span>
-            </button>
-            <button type="button" class="layout-card" [class.active]="layoutFormat === 'quick'" (click)="setLayout('quick')">
-              <strong>Quick</strong><span>4 Slabs / Page</span>
-            </button>
-            <button type="button" class="layout-card" [class.active]="layoutFormat === 'pricelist'" (click)="setLayout('pricelist')">
-              <strong>Price List</strong><span>Table Format</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="settings-block">
-          <h4>Select Information to Show</h4>
-          <div class="info-grid">
-            <label class="info-check" *ngFor="let f of infoFields">
-              <input type="checkbox" [checked]="f.checked" (change)="toggleInfo(f)">
-              <span>{{ f.label }}</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="settings-block">
-          <h4>Company Details</h4>
-          <div class="company-list">
-            <label class="info-check" *ngFor="let f of companyFields">
-              <input type="checkbox" [checked]="f.checked" (change)="toggleCompany(f)">
-              <span>{{ f.label }}</span>
-            </label>
-            <select class="validity-select" *ngIf="isCompanyOn('validity')" [(ngModel)]="validityDays">
-              <option *ngFor="let v of validityOptions" [value]="v.value">{{ v.label }}</option>
-            </select>
-          </div>
-        </div>
-      </aside>
     </div>
 
   </ng-container>
@@ -295,7 +256,7 @@
     </div>
   </div>
 
-  <!-- Preview modal — nothing is downloaded until the user confirms -->
+  <!-- Preview modal — nothing is downloaded until the user confirms. Settings here live-update the preview on the right. -->
   <div class="preview-backdrop" *ngIf="showPreview" (click)="closePreview()">
     <div class="preview-modal" (click)="$event.stopPropagation()">
       <div class="preview-header">
@@ -303,7 +264,48 @@
         <button type="button" class="icon-btn" (click)="closePreview()" aria-label="Close preview">✕</button>
       </div>
 
-      <iframe class="preview-frame" [src]="previewUrl" title="Catalogue preview"></iframe>
+      <div class="preview-body">
+        <div class="preview-settings">
+          <div class="settings-block">
+            <h4>Layout / Format</h4>
+            <div class="layout-grid">
+              <button type="button" class="layout-card" [class.active]="layoutFormat === 'premium'" (click)="setLayout('premium')">
+                <strong>Premium</strong><span>1 Slab / Page</span>
+              </button>
+              <button type="button" class="layout-card" [class.active]="layoutFormat === 'standard'" (click)="setLayout('standard')">
+                <strong>Standard</strong><span>2 Slabs / Page</span>
+              </button>
+              <button type="button" class="layout-card" [class.active]="layoutFormat === 'quick'" (click)="setLayout('quick')">
+                <strong>Quick</strong><span>4 Slabs / Page</span>
+              </button>
+              <button type="button" class="layout-card" [class.active]="layoutFormat === 'pricelist'" (click)="setLayout('pricelist')">
+                <strong>Price List</strong><span>Table Format</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="settings-block">
+            <h4>Company Details</h4>
+            <div class="company-list">
+              <label class="info-check" *ngFor="let f of companyFields">
+                <input type="checkbox" [checked]="f.checked" (change)="toggleCompany(f)">
+                <span>{{ f.label }}</span>
+              </label>
+              <div class="salesperson-inputs" *ngIf="isCompanyOn('salesperson')">
+                <input type="text" placeholder="Salesperson name" [(ngModel)]="salespersonName" (ngModelChange)="schedulePreviewRefresh()">
+                <input type="text" placeholder="Contact number" [(ngModel)]="salespersonContact" (ngModelChange)="schedulePreviewRefresh()">
+              </div>
+              <select class="validity-select" *ngIf="isCompanyOn('validity')" [(ngModel)]="validityDays" (ngModelChange)="schedulePreviewRefresh()">
+                <option *ngFor="let v of validityOptions" [value]="v.value">{{ v.label }}</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="preview-refreshing" *ngIf="isRefreshingPreview">Updating preview…</p>
+        </div>
+
+        <iframe class="preview-frame" [src]="previewUrl" title="Catalogue preview"></iframe>
+      </div>
 
       <div class="preview-footer">
         <button type="button" class="btn-secondary" (click)="closePreview()">Back &amp; Edit</button>

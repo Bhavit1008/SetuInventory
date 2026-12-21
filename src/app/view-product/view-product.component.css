@@ -1032,6 +1032,17 @@
   cursor: not-allowed;
 }
 
+/* ── Print Label ── */
+.btn-print-label {
+  color: #d35400;
+  border-color: rgba(211, 84, 0, 0.35);
+}
+
+.btn-print-label:active {
+  background: rgba(211, 84, 0, 0.1);
+  border-color: #d35400;
+}
+
 /* ═══════════════════════════════════════════════════
    PDF Export template (rendered off-screen, captured
    by html2canvas, never shown to the user directly)

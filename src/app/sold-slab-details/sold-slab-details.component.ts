@@ -19,22 +19,20 @@ interface RecheckRow {
 
 /**
  * Opened instead of the simple Sold-details popup for any Slab product that
- * has grid pieces — lets whoever is recording the sale (admin directly, or a
- * store manager via a staged request) recheck each physical piece's
- * measurements and choose, piece by piece, whether it actually sold.
+ * has grid pieces — lets whoever is recording the sale (admin or store
+ * manager, same either way) recheck each physical piece's measurements and
+ * choose, piece by piece, whether it actually sold.
  *
  * On submit the pieces are split: checked ("sold") pieces are committed as a
- * Sold (admin) or PendingSold (store manager, awaiting approval) record — the
- * original record itself, if every piece sold, otherwise a new record, since
- * the original id must keep living in Slab Inventory for the leftover stock.
- * Unchecked pieces stay on the original id/status, so they keep showing up
- * in Slab Inventory untouched.
+ * Sold record immediately — the original record itself, if every piece sold,
+ * otherwise a new record, since the original id must keep living in Slab
+ * Inventory for the leftover stock. Unchecked pieces stay on the original
+ * id/status, so they keep showing up in Slab Inventory untouched. No
+ * approval step: a store manager's sale applies right away and the admin is
+ * just notified (push), not asked to approve it.
  *
- * Also doubles as a read-only review screen: the Sold Staging page opens
- * this same component with `{ product: <the staged product>, reviewMode:
- * true }` instead of a live editable product, so the admin can see the full
- * per-piece recheck breakdown — not just a one-line summary — before
- * approving or rejecting.
+ * `reviewMode` is unused now that Sold Staging has been removed, but is kept
+ * (always false) rather than ripped out of every template conditional.
  */
 @Component({
   selector: 'app-sold-slab-details',
@@ -129,7 +127,7 @@ export class SoldSlabDetailsComponent implements OnInit {
 
   goBack(): void {
     if (this.reviewMode) {
-      this.router.navigate(['/sold-staging']);
+      this.router.navigate(['/sold-inventory']);
       return;
     }
     this.router.navigate(['/view-product'], { state: { product: this.product }, queryParams: { id: this.product.id } });
@@ -200,12 +198,6 @@ export class SoldSlabDetailsComponent implements OnInit {
   }
 
   // ── Validation + payload split ──────────────────────────────────────────────
-  /**
-   * `soldStatus` is 'Sold' for the admin's direct commit, or 'PendingSold'
-   * for a store manager's request — staged immediately (hidden from normal
-   * inventory, see inventory-list's exclusion filter) and flipped to 'Sold'
-   * only once an admin approves it on the Sold Staging page.
-   */
   private buildPayloads(soldStatus: string): { sold: Product; remaining: Product | null } | null {
     const partyName = this.partyName.trim();
     if (!partyName) {
@@ -331,7 +323,11 @@ export class SoldSlabDetailsComponent implements OnInit {
     return { sold: soldProduct, remaining: remainingProduct };
   }
 
-  // ── Admin: commit both records immediately ──────────────────────────────────
+  /**
+   * Commits both records (sold + any remaining unsold pieces) immediately —
+   * for admin and store manager alike. No approval step: the admin is just
+   * notified (push) that the sale happened, rather than asked to approve it.
+   */
   async confirmSold(): Promise<void> {
     if (this.isSubmitting) return;
     const payloads = this.buildPayloads('Sold');
@@ -343,48 +339,18 @@ export class SoldSlabDetailsComponent implements OnInit {
       if (payloads.remaining) {
         await firstValueFrom(this.productService.postApiCall(payloads.remaining));
       }
+      if (!this.isAdmin) {
+        this.approvalService.notifyAdmins(
+          'Marked as Sold',
+          `"${this.displayCode}" was marked as Sold by ${this.auth.getCurrentUser() ?? 'a store manager'}.`,
+          '/sold-inventory'
+        );
+      }
       this.toastService.showSuccess('Marked as Sold.');
       this.router.navigate(['/sold-inventory']);
     } catch (err: any) {
       const duplicateMsg = err?.status === 409 && typeof err.error === 'string' ? err.error : null;
       this.toastService.showError(duplicateMsg || 'Failed to save sold details.');
-    } finally {
-      this.isSubmitting = false;
-    }
-  }
-
-  /**
-   * Store manager: stage the sale immediately (hidden from normal inventory
-   * right away — see inventory-list's exclusion filter) and submit it for
-   * admin approval. Both the sold (PendingSold) and remaining (unsold
-   * pieces, status untouched) records are posted now, same as the admin's
-   * direct commit — only the final status flip to 'Sold' waits on approval.
-   */
-  async submitSellRequest(): Promise<void> {
-    if (this.isSubmitting) return;
-    const previousStatus = this.product.status || 'Available';
-    const payloads = this.buildPayloads('PendingSold');
-    if (!payloads) return;
-
-    this.isSubmitting = true;
-    try {
-      await firstValueFrom(this.productService.postApiCall(payloads.sold));
-      if (payloads.remaining) {
-        await firstValueFrom(this.productService.postApiCall(payloads.remaining));
-      }
-      await this.approvalService.submit({
-        type: 'sell',
-        productId: payloads.sold.id,
-        productCode: this.displayCode,
-        productCategory: this.product.category,
-        productSnapshot: payloads.sold,
-        previousStatus,
-        requestedBy: this.auth.getCurrentUser() ?? 'store_manager',
-      });
-      this.toastService.showSuccess('Sale staged — waiting for admin approval.');
-      this.router.navigate(['/search']);
-    } catch {
-      this.toastService.showError('Failed to submit request. Please try again.');
     } finally {
       this.isSubmitting = false;
     }

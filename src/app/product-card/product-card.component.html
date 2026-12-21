@@ -3,7 +3,7 @@
   <!-- ── Image / Placeholder ── -->
   <div class="card-img-wrap">
     <img *ngIf="thumb as t"
-         [src]="t"
+         [src]="t | cdnImg:'card'" loading="lazy" decoding="async"
          [alt]="product.productCode"
          class="card-img">
     <div *ngIf="!thumb" class="card-img-placeholder">
@@ -35,7 +35,7 @@
     <div class="card-chips">
       <span class="chip chip-loc" *ngIf="product.godownLocation">
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-        {{ product.godownLocation }}
+        {{ product.godownLocation }}<ng-container *ngIf="product.subGodown"> &middot; {{ product.subGodown }}</ng-container>
       </span>
       <span class="chip chip-finish" *ngIf="product.productFinished">{{ product.productFinished }}</span>
       <span class="chip chip-status" [class]="'chip-' + product.status.toLowerCase()">{{ product.status }}</span>
